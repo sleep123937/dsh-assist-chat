@@ -36,7 +36,7 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-assist-chat';
     /** Implementation id: loader id, tab-type registry key and style tag owner. */
     const IMPL_ID = 'dsh-assist-chat';
-    /** Right-dock page kind. Single-instance on purpose: re-opening reveals the existing tab. */
+    /** Right-dock page kind. Since 0.2.0 the tab type is multi-instance; the shortcut focuses an existing chat first. */
     const KIND = 'assistchat';
     /** Key of the right-dock tab body slot owned by this plugin. */
     const TAB_SLOT = 'sidebar.right.pane.tab';
@@ -84,6 +84,183 @@ window.__ModuleLoader__.load({
     const HIDE_STYLE_TEXT = '[' + HIDE_ATTR + ']{display:none !important}[' + OVERFLOW_EMPTY_ATTR + ']{display:none !important}';
 
     /* ------------------------------------------------------------------ *
+     * 0.2.0: side-chat toolbar actions and multi-tab bookkeeping
+     * ------------------------------------------------------------------ */
+
+    let quoteTokenSeq = 0;
+
+    /** A private token carried in tab navigation params for one side-chat tab instance. */
+    function newTabInstance() {
+      quoteTokenSeq += 1;
+      return 'assistchat-' + Date.now().toString(36) + '-' + quoteTokenSeq.toString(36);
+    }
+
+    /** Monotonic per-conversation numbering for side-chat tab titles (survives tab close). */
+    const sideTabIndexCursor = new Map();
+    function nextSideTabIndex(parentSessionId) {
+      const count = sideTabsIn(parentSessionId).length;
+      let next = sideTabIndexCursor.get(parentSessionId);
+      if (next === undefined || next < count) next = count;
+      next += 1;
+      sideTabIndexCursor.set(parentSessionId, next);
+      return next;
+    }
+
+    /** Side-chat tabs currently open for one main conversation. */
+    function sideTabsIn(sessionId) {
+      try {
+        const sidebarRight = getService('sidebarRight');
+        const tabs = sidebarRight && typeof sidebarRight.tabsIn === 'function' ? sidebarRight.tabsIn(sessionId) : null;
+        if (!tabs) return [];
+        const result = [];
+        for (let i = 0; i < tabs.length; i += 1) {
+          if (tabs[i] && tabs[i].kind === KIND) result.push(tabs[i]);
+        }
+        return result;
+      } catch (e) {
+        return [];
+      }
+    }
+
+    /** Pick the side-chat tab to act on: the active one when it is a side chat, else the last. */
+    function chooseSideTab(tabs) {
+      if (!tabs || tabs.length === 0) return null;
+      try {
+        const sidebarRight = getService('sidebarRight');
+        const active = sidebarRight && typeof sidebarRight.active === 'function' ? sidebarRight.active() : undefined;
+        if (active && active.kind === KIND) {
+          for (let i = 0; i < tabs.length; i += 1) {
+            if (tabs[i].id === active.id) return tabs[i];
+          }
+        }
+      } catch (e) {}
+      return tabs[tabs.length - 1];
+    }
+
+    /**
+     * Insert text as an atomic quote into one session's composer.
+     * @param sessionId - target session.
+     * @param text - quoted text.
+     * @param reference - optional retained SessionReference already holding the session.
+     * @returns whether the composer accepted the quote.
+     */
+    function insertQuoteIntoTarget(sessionId, text, reference) {
+      if (typeof text !== 'string' || text.trim() === '') return false;
+      try {
+        let binding = reference && reference.binding ? reference.binding : undefined;
+        if (!binding) {
+          const sessions = sessionsService();
+          binding = sessions && typeof sessions.binding === 'function' ? sessions.binding(sessionId) : undefined;
+        }
+        if (!binding || !binding.ctx) return false;
+        const conversation = getService('conversation');
+        if (!conversation || !conversation.input || typeof conversation.input.for !== 'function') return false;
+        const input = conversation.input.for(binding.ctx);
+        if (!input || typeof input.insertQuote !== 'function') return false;
+        const inserted = input.insertQuote(text) === true;
+        if (inserted && typeof input.focus === 'function') {
+          try { input.focus(); } catch (e) {}
+        }
+        return inserted;
+      } catch (error) {
+        warn('insert quote failed', error);
+        return false;
+      }
+    }
+
+    /**
+     * Read the side chat's own last conclusion from its durable events, ignoring the
+     * inherited main-conversation history. Empty until the side chat has answered.
+     * @returns { state: 'ready' | 'running' | 'empty' | 'unavailable', text }
+     */
+    function latestSideConclusion(sessionId) {
+      try {
+        const sessions = sessionsService();
+        const binding = sessions && typeof sessions.binding === 'function' ? sessions.binding(sessionId) : undefined;
+        if (!binding || !binding.eventSource) return { state: 'unavailable', text: '' };
+        let running = false;
+        try {
+          const snap = binding.session && typeof binding.session.getSnapshot === 'function' ? binding.session.getSnapshot() : null;
+          running = !!(snap && snap.running);
+        } catch (e) {}
+        const windowSnapshot = typeof binding.eventSource.getSnapshot === 'function' ? binding.eventSource.getSnapshot() : binding.eventSource;
+        const entries = (windowSnapshot && windowSnapshot.entries) || [];
+        let boundary = -1;
+        let boundaryFound = false;
+        for (let i = 0; i < entries.length; i += 1) {
+          const entry = entries[i];
+          const event = entry && entry.type === 'event' ? entry.event : null;
+          if (event && event.type === 'session/end-seed' && event.data && event.data.inherited === true && typeof event.seq === 'number') {
+            boundaryFound = true;
+            if (event.seq > boundary) boundary = event.seq;
+          }
+        }
+        // Without the inherited-history boundary we cannot tell the main
+        // conversation's messages from the side chat's own answer. Never guess.
+        if (!boundaryFound) return { state: 'empty', text: '' };
+        let best = '';
+        let bestSeq = -1;
+        for (let i = 0; i < entries.length; i += 1) {
+          const entry = entries[i];
+          const event = entry && entry.type === 'event' ? entry.event : null;
+          if (!event || event.type !== 'assistant/message' || typeof event.seq !== 'number' || event.seq <= boundary) continue;
+          if (event.surfaceOp !== undefined && event.surfaceOp !== 'append') continue;
+          const message = event.data && event.data.message;
+          const content = message && Array.isArray(message.content) ? message.content : [];
+          const pieces = [];
+          for (let j = 0; j < content.length; j += 1) {
+            const block = content[j];
+            if (block && block.type === 'text' && typeof block.text === 'string' && block.text.trim() !== '') pieces.push(block.text);
+          }
+          const text = pieces.join('\n\n').trim();
+          if (text !== '' && event.seq > bestSeq) { bestSeq = event.seq; best = text; }
+        }
+        if (running) return { state: 'running', text: best };
+        if (best === '') return { state: 'empty', text: '' };
+        return { state: 'ready', text: best };
+      } catch (error) {
+        warn('read conclusion failed', error);
+        return { state: 'unavailable', text: '' };
+      }
+    }
+
+    /**
+     * Bring the side chat's last conclusion back as one quote in the main composer.
+     * The user reviews and sends it; this never sends on its own.
+     */
+    function returnConclusionToMain(sideSessionId, parentSessionId) {
+      const info = latestSideConclusion(sideSessionId);
+      if (info.state === 'running') return { ok: false, reason: 'running' };
+      if (info.state === 'empty') return { ok: false, reason: 'empty' };
+      if (info.state !== 'ready') return { ok: false, reason: 'unavailable' };
+      const mainSessionId = parentSessionId || currentMainSessionId();
+      if (!mainSessionId) return { ok: false, reason: 'noMain' };
+      if (!insertQuoteIntoTarget(mainSessionId, info.text)) return { ok: false, reason: 'insertFailed' };
+      try {
+        const uiWorkspace = getService('uiWorkspace');
+        if (uiWorkspace && typeof uiWorkspace.openSession === 'function' && currentMainSessionId() !== mainSessionId) {
+          uiWorkspace.openSession(mainSessionId);
+        }
+      } catch (e) {}
+      return { ok: true, text: info.text };
+    }
+
+    /** Open another independent side chat for a conversation. */
+    function openNewSideChat(parentSessionId) {
+      const parent = parentSessionId || currentMainSessionId();
+      if (!parent) return false;
+      const sidebarRight = getService('sidebarRight');
+      if (!sidebarRight || typeof sidebarRight.openTab !== 'function') return false;
+      try {
+        sidebarRight.openTab(KIND, { params: { parent: parent, instance: newTabInstance(), index: nextSideTabIndex(parent) } });
+        return true;
+      } catch (error) {
+        warn('open new side chat failed', error);
+        return false;
+      }
+    }
+
+    /* ------------------------------------------------------------------ *
      * Locale
      * ------------------------------------------------------------------ */
 
@@ -97,7 +274,21 @@ window.__ModuleLoader__.load({
       'shortcut.noSession': '当前没有可用的主对话',
       'status.creating': '正在准备辅助对话…',
       'status.error': '无法开启辅助对话',
-      'retry': '重试'
+      'retry': '重试',
+      'toolbar.label': '辅助对话工具栏',
+      'toolbar.refresh': '刷新快照',
+      'toolbar.refreshTitle': '重新 fork 主对话的最新状态，并在当前标签里继续',
+      'toolbar.refreshing': '正在刷新…',
+      'toolbar.new': '新开侧聊',
+      'toolbar.newTitle': '为当前主对话再开一个独立的辅助对话',
+      'toolbar.return': '带回主线',
+      'toolbar.returnTitle': '把辅助对话的最后结论作为引用插入主对话输入框',
+      'toolbar.waiting': '回答完成后才能带回',
+      'toolbar.noConclusion': '还没有可带回的结论',
+      'toolbar.unavailable': '当前宿主不支持读取结论',
+      'toolbar.returned': '结论已作为引用插入主对话输入框',
+      'toolbar.returnFailed': '无法把结论插入主对话输入框',
+      'toolbar.refreshFailed': '刷新快照失败，当前对话仍然保留'
     };
     const EN = {
       'tab.title': 'Side chat',
@@ -109,7 +300,21 @@ window.__ModuleLoader__.load({
       'shortcut.noSession': 'No main conversation is available',
       'status.creating': 'Preparing side chat…',
       'status.error': 'Could not open side chat',
-      'retry': 'Retry'
+      'retry': 'Retry',
+      'toolbar.label': 'Side chat toolbar',
+      'toolbar.refresh': 'Refresh snapshot',
+      'toolbar.refreshTitle': 'Re-fork the latest main conversation in this tab',
+      'toolbar.refreshing': 'Refreshing…',
+      'toolbar.new': 'New side chat',
+      'toolbar.newTitle': 'Open another independent side chat for this conversation',
+      'toolbar.return': 'Bring back',
+      'toolbar.returnTitle': 'Insert the side chat conclusion as a quote into the main composer',
+      'toolbar.waiting': 'Wait for the answer to finish',
+      'toolbar.noConclusion': 'No conclusion to bring back yet',
+      'toolbar.unavailable': 'This host does not expose conclusion data',
+      'toolbar.returned': 'Conclusion quoted in the main composer',
+      'toolbar.returnFailed': 'Could not insert the conclusion into the main composer',
+      'toolbar.refreshFailed': 'Could not refresh the snapshot; this side chat is still here'
     };
 
     let rootCtx = null;
@@ -854,11 +1059,96 @@ window.__ModuleLoader__.load({
         return h('div', { className: 'dac-status' },
           h('div', { className: 'dac-status-text' }, tr('status.error')));
       }
-      return parts.renderFactorySlot('conversation.content', {
+
+      const hasToolbar = parts.assistToolbar === true;
+      const noticePair = React.useState(null);
+      const notice = noticePair[0];
+      const setNotice = noticePair[1];
+      const noticeTimer = React.useRef(null);
+      const viewPair = React.useState(0);
+      const setView = viewPair[1];
+
+      React.useEffect(function () {
+        if (!hasToolbar) return undefined;
+        try {
+          const sessions = sessionsService();
+          const binding = sessions && typeof sessions.binding === 'function' ? sessions.binding(parts.sessionId) : undefined;
+          if (!binding || !binding.eventSource || typeof binding.eventSource.subscribe !== 'function') return undefined;
+          return binding.eventSource.subscribe(function () { setView(function (n) { return n + 1; }); });
+        } catch (e) {
+          return undefined;
+        }
+      }, [hasToolbar, parts.sessionId]);
+
+      React.useEffect(function () {
+        return function () {
+          if (noticeTimer.current) {
+            try { clearTimeout(noticeTimer.current); } catch (e) {}
+            noticeTimer.current = null;
+          }
+        };
+      }, []);
+
+      const showNotice = function (tone, text) {
+        setNotice({ tone: tone, text: text });
+        if (noticeTimer.current) { try { clearTimeout(noticeTimer.current); } catch (e) {} }
+        noticeTimer.current = setTimeout(function () {
+          noticeTimer.current = null;
+          try { setNotice(null); } catch (e) {}
+        }, 4000);
+      };
+
+      const content = parts.renderFactorySlot('conversation.content', {
         variant: 'embedded',
         phase: settling ? 'settling' : (hero ? 'hero' : 'active'),
         hero: hero
       }, { slots: { views: FixedChatView } });
+      if (!hasToolbar) return content;
+
+      const conclusion = latestSideConclusion(parts.sessionId);
+      const canReturn = conclusion.state === 'ready';
+      const returnTitle = conclusion.state === 'running' ? tr('toolbar.waiting')
+        : conclusion.state === 'empty' ? tr('toolbar.noConclusion')
+          : conclusion.state === 'unavailable' ? tr('toolbar.unavailable')
+            : tr('toolbar.returnTitle');
+
+      return h('div', { className: 'dac-surface' },
+        h('div', { className: 'dac-toolbar', role: 'toolbar', 'aria-label': tr('toolbar.label') },
+          h('button', {
+            type: 'button',
+            className: 'dac-tool',
+            disabled: parts.refreshing === true,
+            title: tr('toolbar.refreshTitle'),
+            'aria-label': tr('toolbar.refreshTitle'),
+            onClick: function () { if (typeof parts.onRefresh === 'function') parts.onRefresh(); }
+          }, tr(parts.refreshing === true ? 'toolbar.refreshing' : 'toolbar.refresh')),
+          h('button', {
+            type: 'button',
+            className: 'dac-tool',
+            title: tr('toolbar.newTitle'),
+            'aria-label': tr('toolbar.newTitle'),
+            onClick: function () { if (typeof parts.onNewSideChat === 'function') parts.onNewSideChat(); }
+          }, tr('toolbar.new')),
+          h('button', {
+            type: 'button',
+            className: 'dac-tool',
+            disabled: !canReturn,
+            title: returnTitle,
+            'aria-label': returnTitle,
+            onClick: function () {
+              if (!canReturn) return;
+              const result = returnConclusionToMain(parts.sessionId, parts.parentSessionId);
+              if (result.ok) showNotice('ok', tr('toolbar.returned'));
+              else showNotice('error', tr(result.reason === 'running' ? 'toolbar.waiting'
+                : result.reason === 'empty' ? 'toolbar.noConclusion'
+                  : result.reason === 'unavailable' ? 'toolbar.unavailable' : 'toolbar.returnFailed'));
+            }
+          }, tr('toolbar.return')),
+          notice ? h('span', { className: notice.tone === 'error' ? 'dac-notice dac-notice-error' : 'dac-notice', role: 'status' }, notice.text) : null,
+          parts.refreshError ? h('span', { className: 'dac-notice dac-notice-error', role: 'status' }, tr('toolbar.refreshFailed')) : null
+        ),
+        h('div', { className: 'dac-surface-body' }, content)
+      );
     }
 
     /**
@@ -873,13 +1163,20 @@ window.__ModuleLoader__.load({
       const attemptPair = React.useState(0);
       const setAttempt = attemptPair[1];
       const liveRef = React.useRef(null);
+      const refreshRef = React.useRef(null);
+      const refreshStatePair = React.useState({ busy: false, error: null });
+      const setRefreshState = refreshStatePair[1];
+      const generationRef = React.useRef(0);
 
       React.useEffect(function () {
+        generationRef.current += 1;
+        const generation = generationRef.current;
         let cancelled = false;
         let live = null;
         const controller = new AbortController();
         const sessions = sessionsService();
         setState({ phase: 'creating' });
+        setRefreshState({ busy: false, error: null });
         if (!sessions) {
           setState({ phase: 'error', error: new Error('assist-chat: sessions service is unavailable') });
           return undefined;
@@ -889,9 +1186,11 @@ window.__ModuleLoader__.load({
             // Always a fresh fork: the seat shows the main conversation as it is
             // at the moment you open it, never a snapshot from an earlier visit.
             const sessionId = await createSideSession(parentSessionId);
-            if (cancelled) { retireSideSession(sessionId); return; }
-            const reference = sessions.retain(sessionId, { source: IMPL_ID + '/sidebar', signal: controller.signal });
-            live = { sessionId: sessionId, reference: reference };
+            if (cancelled || generation !== generationRef.current) { retireSideSession(sessionId); return; }
+            const reference = sessions.retain(sessionId, {
+              source: IMPL_ID + '/sidebar', signal: controller.signal, facets: { conversation: true }
+            });
+            live = { sessionId: sessionId, reference: reference, controller: controller };
             liveRef.current = live;
             if (cancelled) return;
             setState({ phase: 'ready', sessionId: sessionId, reference: reference });
@@ -901,7 +1200,13 @@ window.__ModuleLoader__.load({
         })();
         return function () {
           cancelled = true;
+          generationRef.current += 1;
           try { controller.abort(); } catch (e) {}
+          const pendingRefresh = refreshRef.current;
+          if (pendingRefresh) {
+            try { pendingRefresh.controller.abort(); } catch (e) {}
+            refreshRef.current = null;
+          }
           const current = liveRef.current || live;
           liveRef.current = null;
           if (current) {
@@ -915,7 +1220,50 @@ window.__ModuleLoader__.load({
         setAttempt(function (n) { return n + 1; });
       }, []);
 
-      return [statePair[0], retry];
+      // Re-fork the main conversation without closing this tab. The old branch
+      // stays live until the new fork is retained; a failed refresh leaves it alone.
+      const refresh = React.useCallback(function () {
+        if (refreshRef.current) return;
+        const current = liveRef.current;
+        if (!current) return;
+        const generation = generationRef.current;
+        const sessions = sessionsService();
+        if (!sessions) { setRefreshState({ busy: false, error: new Error('assist-chat: sessions service is unavailable') }); return; }
+        const controller = new AbortController();
+        const record = { controller: controller };
+        refreshRef.current = record;
+        setRefreshState({ busy: true, error: null });
+        (async function () {
+          let nextId;
+          try {
+            nextId = await createSideSession(parentSessionId);
+            if (generation !== generationRef.current) { retireSideSession(nextId); return; }
+            const reference = sessions.retain(nextId, {
+              source: IMPL_ID + '/sidebar', signal: controller.signal, facets: { conversation: true }
+            });
+            if (generation !== generationRef.current) {
+              try { reference.release(); } catch (e) {}
+              retireSideSession(nextId);
+              return;
+            }
+            const previous = liveRef.current;
+            liveRef.current = { sessionId: nextId, reference: reference, controller: controller };
+            if (previous) {
+              try { previous.reference.release(); } catch (e) {}
+              retireSideSession(previous.sessionId);
+            }
+            setState({ phase: 'ready', sessionId: nextId, reference: reference });
+            setRefreshState({ busy: false, error: null });
+          } catch (error) {
+            if (nextId !== undefined) retireSideSession(nextId);
+            if (generation === generationRef.current) setRefreshState({ busy: false, error: error });
+          } finally {
+            if (refreshRef.current === record) refreshRef.current = null;
+          }
+        })();
+      }, [parentSessionId]);
+
+      return [statePair[0], retry, refresh, refreshStatePair[0].busy, refreshStatePair[0].error];
     }
 
     function AssistTab(props) {
@@ -935,6 +1283,9 @@ window.__ModuleLoader__.load({
       const sideState = useSideSession(parentSessionId);
       const state = sideState[0];
       const retry = sideState[1];
+      const refresh = sideState[2];
+      const refreshing = sideState[3];
+      const refreshError = sideState[4];
 
       if (state.phase !== 'ready') {
         const failed = state.phase === 'error';
@@ -950,7 +1301,14 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dac-status-text' }, tr('status.error')));
       }
       return h('div', { className: 'dac-root', 'data-assist-chat': '' },
-        h(parts.SessionProvider, { session: state.reference }, parts.renderSlot(CONV_SLOT, {}))
+        h(parts.SessionProvider, { session: state.reference }, parts.renderSlot(CONV_SLOT, {
+          assistToolbar: true,
+          parentSessionId: parentSessionId,
+          onRefresh: refresh,
+          onNewSideChat: function () { openNewSideChat(parentSessionId); },
+          refreshing: refreshing,
+          refreshError: refreshError
+        }))
       );
     }
 
@@ -975,7 +1333,15 @@ window.__ModuleLoader__.load({
      */
     function AssistTabTitle(props) {
       const tr = translatorOf(props || {});
-      return h(Fragment, null, tr('tab.title'));
+      let index;
+      try {
+        if (typeof props.useTabInfo === 'function') {
+          const info = props.useTabInfo();
+          const np = info && info.tab && info.tab.navigation ? info.tab.navigation.params : null;
+          if (np && typeof np.index === 'number' && np.index > 0) index = np.index;
+        }
+      } catch (e) {}
+      return h(Fragment, null, index ? tr('tab.title') + ' ' + index : tr('tab.title'));
     }
 
     function AssistHeaderButton(props) {
@@ -999,22 +1365,21 @@ window.__ModuleLoader__.load({
      * ------------------------------------------------------------------ */
 
     /**
-     * Open (or focus) the side-chat seat for the conversation on screen.
+     * Open or focus the side-chat seat for the conversation on screen.
      *
-     * sidebarRight.openTab records a page at the address this package composes
-     * for the kind; because the tab type is single-instance, the product reveals
-     * and focuses the existing tab instead of minting a second one. Single
-     * instance is scoped to one main conversation: the right dock keeps its
-     * layout per Session, so session A's side-chat tab never appears while B is
-     * on screen and pressing the shortcut in B opens B's own tab. The parent id
-     * rides the tab navigation params, so the seat always renders the branch of
-     * the conversation that owns it.
-     * @param options - requireMain refuses to open without a main Session.
-     * @returns the path used ("openTab"/"openRightbar"), or false when nothing opened.
+     * 0.2.0 turns the tab type into a multi-instance page: openTab mints a new
+     * tab per call. To keep the 0.1.2 shortcut contract, this entry point first
+     * looks for a side-chat tab of the current conversation and focuses it;
+     * explicit "New side chat" entry points call with forceNew: true. Each tab
+     * carries its own instance token in navigation params, so its body owns
+     * its own branch and its own title number. The right dock's layout is per
+     * Session, so session A's side chats never appear while B is on screen.
+     * @param options - requireMain refuses to open without a main Session; forceNew opens another tab.
+     * @returns the path used ("focus"/"openTab"/"openRightbar"), or false when nothing opened.
      */
     function openSideChat(options) {
       const settings = options || {};
-      const parentSessionId = currentMainSessionId();
+      const parentSessionId = settings.parentSessionId || currentMainSessionId();
       if (settings.requireMain === true && !parentSessionId) {
         warn('no main Session on screen; side chat ignored');
         return false;
@@ -1022,8 +1387,25 @@ window.__ModuleLoader__.load({
       const sidebarRight = getService('sidebarRight');
       if (sidebarRight && typeof sidebarRight.openTab === 'function') {
         try {
-          if (parentSessionId) sidebarRight.openTab(KIND, { params: { parent: parentSessionId } });
-          else sidebarRight.openTab(KIND);
+          if (settings.forceNew !== true && parentSessionId) {
+            const existing = sideTabsIn(parentSessionId);
+            if (existing.length > 0) {
+              const current = chooseSideTab(existing);
+              if (current && typeof sidebarRight.focus === 'function') {
+                sidebarRight.focus(current.id);
+                return 'focus';
+              }
+            }
+          }
+          if (parentSessionId) {
+            sidebarRight.openTab(KIND, { params: {
+              parent: parentSessionId,
+              instance: newTabInstance(),
+              index: nextSideTabIndex(parentSessionId)
+            } });
+          } else {
+            sidebarRight.openTab(KIND);
+          }
           return 'openTab';
         } catch (error) {
           warn('openTab failed', error);
@@ -1044,25 +1426,9 @@ window.__ModuleLoader__.load({
       return false;
     }
 
-    /** Close the current side-chat tab and reopen it, producing a fresh fork. */
-    function newSideChat() {
-      const parentSessionId = currentMainSessionId();
-      const sidebarRight = getService('sidebarRight');
-      if (!sidebarRight) return;
-      // Closing unmounts the seat, which retires the old branch; reopening then
-      // forks the main conversation again at its current state.
-      try {
-        if (typeof sidebarRight.close === 'function' && typeof sidebarRight.tabsIn === 'function' && parentSessionId) {
-          const tabs = sidebarRight.tabsIn(parentSessionId) || [];
-          for (let i = 0; i < tabs.length; i += 1) {
-            const tab = tabs[i];
-            if (tab && tab.kind === KIND && tab.id) { sidebarRight.close(tab.id); break; }
-          }
-        }
-      } catch (e) {
-        warn('close failed', e);
-      }
-      setTimeout(function () { openSideChat(); }, 30);
+    /** Open another independent side chat (0.2.0). */
+    function newSideChat(parentSessionId) {
+      return openNewSideChat(parentSessionId || currentMainSessionId());
     }
 
     /** The command definition handed to the product's shortcut registry. */
@@ -1222,7 +1588,16 @@ window.__ModuleLoader__.load({
       '.dac-header-btn:hover{background:var(--dsw-alias-bg-layer-2,rgba(0,0,0,.05));color:var(--dsw-alias-label-primary,#111)}',
       '.dac-header-btn:active{transform:translateY(.5px)}',
       '.dac-header-btn svg{flex:none;opacity:.9}',
-      '.dac-header-btn-text{white-space:nowrap}'
+      '.dac-header-btn-text{white-space:nowrap}',
+      '.dac-surface{display:flex;flex-direction:column;flex:1;min-height:0;height:100%;width:100%}',
+      '.dac-toolbar{display:flex;align-items:center;gap:4px;flex:none;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--dsw-alias-border-l1,#e5e7eb);font-size:12px}',
+      '.dac-tool{font:inherit;font-size:11px;line-height:1;padding:4px 8px;border:1px solid var(--dsw-alias-border-l1,#dcdfe4);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,#6b7280);cursor:pointer}',
+      '.dac-tool:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2,rgba(0,0,0,.05));color:var(--dsw-alias-label-primary,#111)}',
+      '.dac-tool:disabled{opacity:.45;cursor:default}',
+      '.dac-notice{font-size:11px;color:var(--dsw-alias-label-secondary,#6b7280);line-height:1.4}',
+      '.dac-notice-error{color:var(--dsw-alias-label-danger,#c2410c)}',
+      '.dac-surface-body{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}',
+      '.dac-surface-body>*{flex:1 1 0;min-height:0}'
     ].join('\n');
 
     /* ------------------------------------------------------------------ *
@@ -1272,6 +1647,9 @@ window.__ModuleLoader__.load({
             return registry.register({
               id: IMPL_ID,
               kind: KIND,
+              // 0.2.0: openTab mints one independent tab per call; a per-tab
+              // navigation token keeps each tab's branch and title number its own.
+              multiple: true,
               priority: 'extension',
               // Kept mounted across tab switches and dock collapse so the branch
               // and its transcript survive until the tab itself is closed.
@@ -1330,6 +1708,7 @@ window.__ModuleLoader__.load({
             }, AssistHeaderButton);
           });
         });
+
       }
     };
   }

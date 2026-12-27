@@ -17,5 +17,19 @@
   "retry": "Retry",
   "shortcut.open": "Open side chat",
   "shortcut.noSession": "No main conversation is available",
-  "empty.hint": "Ask anything — the main thread stays untouched."
+  "empty.hint": "Ask anything — the main thread stays untouched.",
+  "toolbar.label": "Side chat toolbar",
+  "toolbar.refresh": "Refresh snapshot",
+  "toolbar.refreshTitle": "Re-fork the latest main conversation in this tab",
+  "toolbar.refreshing": "Refreshing…",
+  "toolbar.new": "New side chat",
+  "toolbar.newTitle": "Open another independent side chat for this conversation",
+  "toolbar.return": "Bring back",
+  "toolbar.returnTitle": "Insert the side chat conclusion as a quote into the main composer",
+  "toolbar.waiting": "Wait for the answer to finish",
+  "toolbar.noConclusion": "No conclusion to bring back yet",
+  "toolbar.unavailable": "This host does not expose conclusion data",
+  "toolbar.returned": "Conclusion quoted in the main composer",
+  "toolbar.returnFailed": "Could not insert the conclusion into the main composer",
+  "toolbar.refreshFailed": "Could not refresh the snapshot; this side chat is still here"
 }

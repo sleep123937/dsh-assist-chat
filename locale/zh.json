@@ -17,5 +17,19 @@
   "retry": "重试",
   "shortcut.open": "打开辅助对话",
   "shortcut.noSession": "当前没有可用的主对话",
-  "empty.hint": "问点什么吧，这里不会打断主对话。"
+  "empty.hint": "问点什么吧，这里不会打断主对话。",
+  "toolbar.label": "辅助对话工具栏",
+  "toolbar.refresh": "刷新快照",
+  "toolbar.refreshTitle": "重新 fork 主对话的最新状态，并在当前标签里继续",
+  "toolbar.refreshing": "正在刷新…",
+  "toolbar.new": "新开侧聊",
+  "toolbar.newTitle": "为当前主对话再开一个独立的辅助对话",
+  "toolbar.return": "带回主线",
+  "toolbar.returnTitle": "把辅助对话的最后结论作为引用插入主对话输入框",
+  "toolbar.waiting": "回答完成后才能带回",
+  "toolbar.noConclusion": "还没有可带回的结论",
+  "toolbar.unavailable": "当前宿主不支持读取结论",
+  "toolbar.returned": "结论已作为引用插入主对话输入框",
+  "toolbar.returnFailed": "无法把结论插入主对话输入框",
+  "toolbar.refreshFailed": "刷新快照失败，当前对话仍然保留"
 }

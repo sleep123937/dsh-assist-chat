@@ -25,14 +25,27 @@ DeepSeek Harness 的**右侧栏辅助对话**。
 - **标签生命周期 = 分支生命周期**——标签开着就是同一条分支（切标签、收起面板都不重建），关掉即结束。
 - **不污染目录**——分支存活期间在左侧列表里被隐藏，关闭时归档。
 - **一个快捷键**——`Ctrl+Shift+B`（macOS 为 `Cmd+Shift+B`）打开当前对话的辅助对话，已经打开时直接聚焦；Desktop 上是可改键的正常命令，Web 宿主已占用该组合键时由插件抢先消费。
+- **结论回流**——在辅助对话工具栏点**带回主线**，把最后一条定稿结论作为引用插入主对话输入框，由你确认后发送。
+- **同会话多开**——**新开侧聊**在同一主对话下再开一个独立分支，每个标签各自编号、各自独立。
+- **快照刷新**——**刷新快照**在当前标签里重新 fork 主对话的最新状态，不关闭标签；旧分支会被归档。
+
+### 0.2.0 怎么用
+
+侧聊工具栏固定在侧聊标签顶部、聊天内容上方，一行三个按钮：**刷新快照 · 新开侧聊 · 带回主线**。
+
+1. 打开一个已有内容的对话，点 header 的**辅助对话**（或按 Ctrl+Shift+B）。
+2. 侧聊工具栏的**新开侧聊**可给同一对话保留多个独立分支，标签标题带序号。
+3. 主对话继续推进后点**刷新快照**：同一个标签换成主对话最新的 fork。
+4. 点**带回主线**：侧聊最后一条已完成的回答会作为引用进入主对话输入框，可改可发。
+
+> 划词提问是 DeepSeek Harness 自带的能力，不属于本插件。
 
 ## 路线图
 
 只是方向，不承诺日期。
 
-**0.2.0**
+**0.2.0 — 已交付**
 
-- **划词提问**——在主对话里选中一段文字，直接作为引用上下文发到辅助对话，不用再复制粘贴。
 - **结论回流主线**——把辅助对话得出的结论作为一条引用消息插回主线，而不是把整段侧聊搬过去。
 - **多开**——同一条对话可以同时保留多个分支，各自在自己的标签页里。
 - **快照刷新**——不关闭标签也能重新 fork 主对话的最新状态。
@@ -70,13 +83,13 @@ dsh plugin --profile desktop add link:/本地绝对路径/dsh-assist-chat
 3. 右栏出现该对话的分支，直接提问；
 4. 用完关掉标签；下次再打开会重新 fork 当时最新的主对话。
 
-不想点按钮也行：`Ctrl+Shift+B`（macOS 为 `Cmd+Shift+B`）随时打开/聚焦辅助对话，焦点在哪都生效。单实例是按主会话算的——不同主会话各有一条自己的右栏分支，同一主会话内再按只会聚焦已有标签，不会重复开。
+不想点按钮也行：`Ctrl+Shift+B`（macOS 为 `Cmd+Shift+B`）随时打开/聚焦辅助对话，焦点在哪都生效。按主会话找已有侧聊——不同主会话各有一套自己的右栏分支；同一主会话里再按只会聚焦最近使用的那个标签，不会重复开。要多开就用侧聊工具栏的**新开侧聊**，每个标签各自编号。
 
 ## 实现要点
 
 | 部件 | 注册方式 |
 | --- | --- |
-| 标签类型 | `ctx.sidebarRightTabs.register({ id, kind: "assistchat", keepMounted: true, guide })` |
+| 标签类型 | `ctx.sidebarRightTabs.register({ id, kind: "assistchat", multiple: true, keepMounted: true, guide })` |
 | 标签正文 | `ctx.slots.register({ name: "sidebar.right.pane.tab", key: <id>, children })` |
 | 聊天界面 | `renderFactorySlot("conversation.content", { variant: "embedded", phase, hero }, { slots: { views: FixedChatView } })` |
 | 入口 | `conversation.session.header.actions` —— 是 list 槽；`.corner` 是 single 且已被占用 |
@@ -87,6 +100,8 @@ dsh plugin --profile desktop add link:/本地绝对路径/dsh-assist-chat
 2. `ctx.get("sessions").fork({ sessionId, increaseTitle: true })` —— 子会话继承完整历史；父会话为空时回退 `create({ workspaceId })`；
 3. `ctx.get("sessions").retain(id, { source, signal })` 拿 SessionReference；
 4. 组件卸载（标签关闭）时先 release，再归档。
+
+0.2.0 起：标签类型设 `multiple: true`，每个标签带实例 token；侧聊工具栏提供**刷新快照**（原地重新 fork 后归档旧分支）、**新开侧聊**与**带回主线**。结论只读 fork 的继承边界（`session/end-seed`）之后的 durable `assistant/message`，不会把主对话历史当结论。
 
 父会话 id 通过标签的导航参数传进去（`openTab(kind, { params: { parent } })`）。dock 布局本来就按 Session 存，分支身份也按同样的键存。
 
@@ -101,6 +116,7 @@ dsh plugin --profile desktop add link:/本地绝对路径/dsh-assist-chat
 - DeepSeek Harness `>= 0.2.0`（`engines.dsh`）。
 - 纯 Client 插件 API——没有 host 侧代码，也不修改 DSH 文件。
 - 分支在标签打开期间会出现在会话目录里，关闭后归档。
+- 0.2.0 的新增交互基于 0.3.0-rc.2 的主机界面；原有辅助对话仍只依赖 >=0.2.0 的 API。
 
 ## 开发
 

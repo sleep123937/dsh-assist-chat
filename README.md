@@ -40,18 +40,31 @@ The panel is not a reimplementation of chat: it mounts the product own Conversat
 - **A branch, not a blank slate** — every opening forks the main conversation as it is right now, so no re-explaining.
 - **Genuinely isolated** — its own Session, its own agent, its own transcript. Nothing leaks into the main thread.
 - **Native chat surface** — messages, streaming, tool calls, code blocks, Stop, composer: all inherited, none redrawn.
-- **One branch per conversation** — conversation A side chat never appears while you are looking at B.
+- **Side chats belong to their conversation** — conversation A's side chats never appear while you are looking at B.
 - **Tab lifecycle is branch lifecycle** — one branch while the tab is open (survives tab switches and dock collapse), retired when you close the tab.
 - **No clutter** — the branch is hidden from the left session list while alive, and archived once you close it.
 - **Keyboard access** — `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS) opens the side chat for the conversation on screen, or focuses it if it is already open. On Desktop it is a normal command you can rebind in the shortcut settings; on the Web build, where the host already owns that chord, the plugin claims it first.
+- **Bring the conclusion back** — one click quotes the side chat's last settled conclusion into the main composer. You review it and send it.
+- **Several side chats per conversation** — **New side chat** opens another independent branch for the same conversation, each in its own tab with a numbered title.
+- **Refresh the snapshot** — **Refresh snapshot** re-forks the latest main conversation in the same tab, without closing it; the old branch is archived.
+
+### The 0.2.0 workflow
+
+The side-chat toolbar is the row at the top of a side-chat tab, above the chat: **Refresh snapshot · New side chat · Bring back**.
+
+1. Open a conversation and click **Side chat** in its header (or press Ctrl+Shift+B).
+2. **New side chat** in the side-chat toolbar keeps more than one live branch for the same conversation. Titles are numbered.
+3. **Refresh snapshot** after the main conversation moves on: the same tab now holds a fresh fork of the current main thread.
+4. **Bring back** quotes the side chat's last settled answer into the main composer — edit it or send it as usual.
+
+> Selection-based questioning is built into DeepSeek Harness itself and is not part of this plugin.
 
 ## Roadmap
 
 Directions, not promises — no release date is attached to any of them.
 
-**0.2.0**
+**0.2.0 — shipped**
 
-- **Ask about a selection** — highlight text in the main conversation and send it to the side chat as quoted context, instead of copying and pasting it.
 - **Bring the conclusion back** — insert the side chat's conclusion into the main thread as a single quoted message, instead of replaying the whole side conversation.
 - **Several side chats for one conversation** — keep more than one live branch from the same conversation, each in its own tab.
 - **Refresh the snapshot** — re-fork the latest main conversation without closing the tab first.
@@ -83,13 +96,13 @@ Use `--profile web` instead of `--profile desktop` if you run the browser build.
 By design. The branch exists as a real Session (it has to, to have its own agent), but its catalog row is hidden while the tab is open, so your list stays clean. Close the tab and it is archived.
 
 **Does it see what I say in the main thread afterwards?**
-No. A fork is a snapshot: the branch knows the conversation up to the moment you opened it. If you want the newer context, close the tab and open a fresh one.
+No. A fork is a snapshot: the branch knows the conversation up to the moment you opened it. If you want the newer context, use **Refresh snapshot** in the side-chat toolbar (or close the tab and open a fresh one).
 
 **Does anything I ask here pollute the main conversation?**
 No. Separate Session, separate transcript. The main thread is byte-for-byte unchanged.
 
 **Can I keep several open?**
-Yes — the dock supports tabs and split panes. Each branch is tied to the conversation it was forked from, and `Ctrl+Shift+B` opens or focuses the side chat of the conversation on screen. The single instance is scoped per conversation: sessions A and B each keep their own side-chat tab, while pressing the shortcut again in the same conversation only focuses the tab that is already open.
+Yes — use **New side chat** in the side-chat toolbar to keep more than one live branch for the same conversation, each in its own numbered tab. `Ctrl+Shift+B` and the header button open the conversation's side chat or focus the most recently used one; pressing them again does not add another tab. Sessions A and B each keep their own set of side-chat tabs.
 
 **Why did my message disappear once?**
 If a branch gets archived while its tab is still open, DSH rejects its model steps silently. This plugin only archives on tab close, and attempts to restore a branch that is somehow still archived. If you ever see it, reopen the tab.
@@ -102,12 +115,14 @@ Registered pieces:
 
 | Piece | Registration |
 | --- | --- |
-| Tab type | `ctx.sidebarRightTabs.register({ id, kind: "assistchat", keepMounted: true, guide })` |
+| Tab type | `ctx.sidebarRightTabs.register({ id, kind: "assistchat", multiple: true, keepMounted: true, guide })` |
 | Tab body | `ctx.slots.register({ name: "sidebar.right.pane.tab", key: <id>, children })` |
 | Chat surface | `renderFactorySlot("conversation.content", { variant: "embedded", phase, hero }, { slots: { views: FixedChatView } })` |
 | Entry point | `conversation.session.header.actions` — a list seat; `.corner` is single and already taken |
 
 Branch lifecycle: resolve the conversation on screen (`uiWorkspace.mainReference.sessionId`) → `sessions.fork({ sessionId, increaseTitle: true })` → `sessions.retain(...)` → release and archive on unmount. The parent id rides the tab navigation params, so the dock keeps the branch bound to its own conversation.
+
+0.2.0 additions: the tab type sets `multiple: true` and each tab carries its own instance token; the side-chat toolbar offers **Refresh snapshot** (re-fork in place and archive the old branch), **New side chat**, and **Bring back**. The conclusion is read from durable `assistant/message` events after the fork's inherited `session/end-seed` boundary, so main-thread history is never mistaken for an answer.
 
 ### Two things that will bite you
 
@@ -119,7 +134,7 @@ Branch lifecycle: resolve the conversation on screen (`uiWorkspace.mainReference
 
 - DeepSeek Harness `>= 0.2.0` (`engines.dsh`).
 - Client plugin API only: no host-side code, no patched DSH files.
-- Tested on 0.2.1-rc.3, desktop profile.
+- Tested on 0.3.0-rc.2, desktop profile. The 0.2.0 additions rely on host surfaces present in 0.3.0-rc.2; the original side chat continues to use the same >=0.2.0 APIs.
 
 ## Development
 
@@ -128,7 +143,7 @@ npm test        # loads client.js in a mocked host and asserts every seat and re
 npm run check   # syntax only
 ```
 
-`test/smoke.cjs` runs the shipped Client module in a `vm` sandbox with a mock React and a mock Cordis context. No GUI needed.
+`test/smoke.cjs` runs the shipped Client module in a `vm` sandbox with a mock React and a mock Cordis context. `test/features.cjs` covers the 0.2.0 additions. No GUI needed.
 
 ## Feedback
 

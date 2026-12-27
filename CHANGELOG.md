@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] — 2026-12-27
+
+### Added
+
+- **Bring the conclusion back** — **Bring back** in the side-chat toolbar quotes the last settled answer of the side chat into the main composer. The conclusion is read from durable `assistant/message` events after the fork boundary (`session/end-seed`, inherited); a running side chat or a missing conclusion disables the action.
+- **Several side chats per conversation** — the tab type is now multi-instance (`multiple: true`). **New side chat** opens another independent branch in its own tab; tab titles are numbered. The header button and Ctrl+Shift+B still focus the existing side chat first.
+- **Refresh the snapshot** — **Refresh snapshot** re-forks the latest main conversation in the same tab without closing it; the successful new branch replaces and archives the old one, and a failed refresh leaves the live branch untouched.
+- Side-chat toolbar (刷新快照 / 新开侧聊 / 带回主线) with localized zh/en copy.
+- A feature-level vm-mock suite (`test/features.cjs`) covers multi-tab, refresh success/failure and bring-back from the right boundary.
+
+### Changed
+
+- Side-chat tab registration now declares `multiple: true`; each tab carries its own navigation instance token and numbered title. The shortcut keeps the original open-or-focus behaviour.
+- `sessions.retain` asks for the `conversation` facet for its retained side-chat reference.
+- README.md and README.zh.md now document the 0.2.0 workflow and compatibility; package.json is 0.2.0.
+
+### Fixed
+
+- Corrected the 0.2.0 release notes: removed the duplicate selection-action implementation and its claims. DeepSeek Harness already provides selection-based questioning natively; this plugin does not register or claim that feature.
+
 ## [0.1.2] — 2026-11-06
 
 ### Added
