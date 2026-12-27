@@ -146,7 +146,7 @@ npm run check   # 只查语法
 - Fork 本仓库并新建分支，完成修改后确认 `npm test` 全部通过。
 - 提交 PR，并说明你改了什么、怎么测试的。
 
-详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+详见 [CONTRIBUTING.zh.md](CONTRIBUTING.zh.md)。
 
 ## 许可
 
