@@ -156,6 +156,16 @@ Bugs, ideas and "this does not work on my machine" are all welcome:
 
 Prefer email? Write to **zousleep@163.com**.
 
+## Contributing
+
+Everyone is welcome to join us in maintaining this project — pull requests are welcome!
+
+- Found a bug or have an idea? Open an issue.
+- Fork the repo, create a branch, make your change, and make sure `npm test` passes.
+- Open a pull request and briefly describe what you changed and how you tested it.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
 ## License
 
 MIT

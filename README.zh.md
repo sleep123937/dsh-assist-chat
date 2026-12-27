@@ -138,6 +138,16 @@ npm run check   # 只查语法
 
 不想用 GitHub 也行，直接发邮件到 **zousleep@163.com**。
 
+## 参与共建
+
+欢迎大家一起来共同维护，欢迎提交 PR！
+
+- 发现 bug 或有想法：欢迎提 issue。
+- Fork 本仓库并新建分支，完成修改后确认 `npm test` 全部通过。
+- 提交 PR，并说明你改了什么、怎么测试的。
+
+详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
 ## 许可
 
 MIT
