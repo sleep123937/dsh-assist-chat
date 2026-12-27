@@ -168,4 +168,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
 ## License
 
-MIT
+[MITNC-1.0 — MIT + NO CLAUDE License](LICENSE) (source-available; not OSI-approved)

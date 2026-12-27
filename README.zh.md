@@ -150,4 +150,4 @@ npm run check   # 只查语法
 
 ## 许可
 
-MIT
+[MITNC-1.0 — MIT + NO CLAUDE License](LICENSE)（source-available，非 OSI 认证）

@@ -4,6 +4,12 @@
 
 [English](CHANGELOG.md) | 中文
 
+## [0.2.2] — 2026-12-27
+
+### 变更
+
+- 许可证从 MIT 改为 MITNC-1.0 — MIT + NO CLAUDE License（SPDX：`LicenseRef-MITNC-1.0`），即最初排除 Anthropic, PBC 及其关联方的 MITNC 许可证。完整条款见 `LICENSE`；`package.json` 使用同一 SPDX 许可证标识。
+
 ## [0.2.1] — 2026-12-27
 
 ### 新增

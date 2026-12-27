@@ -1,9 +1,9 @@
 {
   "name": "dsh-assist-chat",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "在右侧栏开一条当前对话的分支，追问不打断主线。Side chat for DeepSeek Harness: branch the current conversation into the right dock.",
   "type": "module",
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "icon": "./assets/icon-180.png",
   "keywords": [
     "dsh",
