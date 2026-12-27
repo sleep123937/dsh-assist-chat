@@ -25,11 +25,11 @@
   "toolbar.new": "新开侧聊",
   "toolbar.newTitle": "为当前主对话再开一个独立的辅助对话",
   "toolbar.return": "带回主线",
-  "toolbar.returnTitle": "把辅助对话的最后结论作为引用插入主对话输入框",
+  "toolbar.returnTitle": "把辅助对话的最后一条已定稿回答作为引用插入主对话输入框",
   "toolbar.waiting": "回答完成后才能带回",
-  "toolbar.noConclusion": "还没有可带回的结论",
-  "toolbar.unavailable": "当前宿主不支持读取结论",
-  "toolbar.returned": "结论已作为引用插入主对话输入框",
-  "toolbar.returnFailed": "无法把结论插入主对话输入框",
+  "toolbar.noConclusion": "还没有可带回的回答",
+  "toolbar.unavailable": "当前宿主不支持读取回答",
+  "toolbar.returned": "最后一条回答已作为引用插入主对话输入框",
+  "toolbar.returnFailed": "无法把回答插入主对话输入框",
   "toolbar.refreshFailed": "刷新快照失败，当前对话仍然保留"
 }

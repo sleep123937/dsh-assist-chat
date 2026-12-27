@@ -76,12 +76,12 @@ module.exports.run = async function run(ok) {
   /* ---------------- locale bundles ---------------- */
   const localeRegs = state.localeRegistrations;
   const languages = localeRegs.map(function (entry) { return entry.language; }).sort();
-  ok('registration: registers both zh and en locale bundles', languages.join(',') === 'en,zh', JSON.stringify(languages));
+  ok('registration: registers all eight locale bundles', languages.join(',') === 'de,en,es,fr,ja,pt,ru,zh', JSON.stringify(languages));
   ok('registration: locale bundles use the plugin namespace', localeRegs.length > 0 && localeRegs.every(function (entry) { return entry.namespace === h.NS; }),
     JSON.stringify(localeRegs.map(function (entry) { return entry.namespace; })));
   const registeredKeys = localeRegs.map(function (entry) { return Object.keys(entry.table || {}).sort(); });
-  ok('registration: zh and en locale bundles expose the same keys',
-    registeredKeys.length === 2 && JSON.stringify(registeredKeys[0]) === JSON.stringify(registeredKeys[1]),
+  ok('registration: all locale bundles expose the same keys',
+    registeredKeys.length === 8 && registeredKeys.every(function (keys) { return JSON.stringify(keys) === JSON.stringify(registeredKeys[0]); }),
     JSON.stringify(registeredKeys));
 
   /* ---------------- tab type + guide ---------------- */

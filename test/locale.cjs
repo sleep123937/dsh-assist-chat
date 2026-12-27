@@ -24,6 +24,16 @@ module.exports.run = function run(ok) {
   }
   ok('locale: both zh.json and en.json parse as JSON', !zhError, zhError && zhError.message);
   if (zhError) return;
+  const allLocaleIds = ['zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'];
+  const allLocales = {};
+  let allLocaleError = null;
+  try { for (const id of allLocaleIds) allLocales[id] = h.readLocaleFile(id); } catch (error) { allLocaleError = error; }
+  ok('locale: all eight packaged locale files parse as JSON', !allLocaleError, allLocaleError && allLocaleError.message);
+  if (!allLocaleError) {
+    const baseKeys = Object.keys(allLocales.zh).sort();
+    const mismatch = allLocaleIds.filter(function (id) { return JSON.stringify(Object.keys(allLocales[id]).sort()) !== JSON.stringify(baseKeys); });
+    ok('locale: all eight locale files expose the same key set', mismatch.length === 0, JSON.stringify(mismatch));
+  }
 
   const source = h.readClientSource();
   const usedKeys = h.extractLocaleKeys(source);

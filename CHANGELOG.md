@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] — 2026-12-27
+
+### Added
+
+- System-language localization: every plugin string is localized in 中文, English, 日本語, Español, Français, Deutsch, Русский and Português. The UI copy selects the first supported locale from `navigator.languages` (OS language order), with the host locale as fallback; complete `locale/ja.json`, `es`, `fr`, `de`, `ru` and `pt` bundles are included.
+
+### Changed
+
+- Clarified the "Bring back" wording: it quotes the last settled answer **verbatim** — it is not an AI summary. UI copy now says "answer" instead of "conclusion".
+
 ## [0.2.0] — 2026-12-27
 
 ### Added

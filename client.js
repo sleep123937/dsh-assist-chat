@@ -282,12 +282,12 @@ window.__ModuleLoader__.load({
       'toolbar.new': '新开侧聊',
       'toolbar.newTitle': '为当前主对话再开一个独立的辅助对话',
       'toolbar.return': '带回主线',
-      'toolbar.returnTitle': '把辅助对话的最后结论作为引用插入主对话输入框',
+      'toolbar.returnTitle': '把辅助对话的最后一条已定稿回答作为引用插入主对话输入框',
       'toolbar.waiting': '回答完成后才能带回',
-      'toolbar.noConclusion': '还没有可带回的结论',
-      'toolbar.unavailable': '当前宿主不支持读取结论',
-      'toolbar.returned': '结论已作为引用插入主对话输入框',
-      'toolbar.returnFailed': '无法把结论插入主对话输入框',
+      'toolbar.noConclusion': '还没有可带回的回答',
+      'toolbar.unavailable': '当前宿主不支持读取回答',
+      'toolbar.returned': '最后一条回答已作为引用插入主对话输入框',
+      'toolbar.returnFailed': '无法把回答插入主对话输入框',
       'toolbar.refreshFailed': '刷新快照失败，当前对话仍然保留'
     };
     const EN = {
@@ -308,14 +308,178 @@ window.__ModuleLoader__.load({
       'toolbar.new': 'New side chat',
       'toolbar.newTitle': 'Open another independent side chat for this conversation',
       'toolbar.return': 'Bring back',
-      'toolbar.returnTitle': 'Insert the side chat conclusion as a quote into the main composer',
+      'toolbar.returnTitle': 'Insert the side chat\'s last settled answer as a quote into the main composer',
       'toolbar.waiting': 'Wait for the answer to finish',
-      'toolbar.noConclusion': 'No conclusion to bring back yet',
-      'toolbar.unavailable': 'This host does not expose conclusion data',
-      'toolbar.returned': 'Conclusion quoted in the main composer',
-      'toolbar.returnFailed': 'Could not insert the conclusion into the main composer',
+      'toolbar.noConclusion': 'No answer to bring back yet',
+      'toolbar.unavailable': 'This host does not expose answer data',
+      'toolbar.returned': 'Last answer quoted in the main composer',
+      'toolbar.returnFailed': 'Could not insert the answer into the main composer',
       'toolbar.refreshFailed': 'Could not refresh the snapshot; this side chat is still here'
     };
+    const JA = {
+      "tab.title": "サイドチャット",
+      "guide.title": "サイドチャット",
+      "guide.description": "メインスレッドから切り離されたサイド会話を開く",
+      "header.button": "サイドチャット",
+      "header.buttonTitle": "右サイドバーでサイドチャットを開く",
+      "shortcut.open": "サイドチャットを開く",
+      "shortcut.noSession": "利用できるメイン会話がありません",
+      "status.creating": "サイドチャットを準備中…",
+      "status.error": "サイドチャットを開けませんでした",
+      "retry": "再試行",
+      "toolbar.label": "サイドチャットツールバー",
+      "toolbar.refresh": "スナップショット更新",
+      "toolbar.refreshTitle": "このタブでメイン会話の最新状態を再フォーク",
+      "toolbar.refreshing": "更新中…",
+      "toolbar.new": "新しいサイドチャット",
+      "toolbar.newTitle": "この会話の独立したサイドチャットをもう一つ開く",
+      "toolbar.return": "メインに戻す",
+      "toolbar.returnTitle": "サイドチャットの最後の回答を引用としてメインの入力欄に挿入",
+      "toolbar.waiting": "回答が終わってから戻せます",
+      "toolbar.noConclusion": "戻せる回答はまだありません",
+      "toolbar.unavailable": "このホストは回答を読めません",
+      "toolbar.returned": "最後の回答を引用としてメイン入力欄に挿入しました",
+      "toolbar.returnFailed": "メイン入力欄に挿入できませんでした",
+      "toolbar.refreshFailed": "スナップショットの更新に失敗しました。この会話はそのまま残ります"
+    };
+
+    const ES = {
+      "tab.title": "Chat lateral",
+      "guide.title": "Chat lateral",
+      "guide.description": "Abrir una conversación lateral aislada del hilo principal",
+      "header.button": "Chat lateral",
+      "header.buttonTitle": "Abrir el chat lateral en la barra lateral derecha",
+      "shortcut.open": "Abrir chat lateral",
+      "shortcut.noSession": "No hay ninguna conversación principal disponible",
+      "status.creating": "Preparando el chat lateral…",
+      "status.error": "No se pudo abrir el chat lateral",
+      "retry": "Reintentar",
+      "toolbar.label": "Barra de herramientas del chat lateral",
+      "toolbar.refresh": "Actualizar instantánea",
+      "toolbar.refreshTitle": "Volver a bifurcar la conversación principal más reciente en esta pestaña",
+      "toolbar.refreshing": "Actualizando…",
+      "toolbar.new": "Nuevo chat lateral",
+      "toolbar.newTitle": "Abrir otro chat lateral independiente para esta conversación",
+      "toolbar.return": "Traer de vuelta",
+      "toolbar.returnTitle": "Insertar la última respuesta del chat lateral como cita en el compositor principal",
+      "toolbar.waiting": "Espera a que termine la respuesta",
+      "toolbar.noConclusion": "Aún no hay respuesta para traer",
+      "toolbar.unavailable": "Este host no expone datos de respuesta",
+      "toolbar.returned": "La última respuesta se citó en el compositor principal",
+      "toolbar.returnFailed": "No se pudo insertar la última respuesta en el compositor principal",
+      "toolbar.refreshFailed": "No se pudo actualizar la instantánea; este chat lateral sigue aquí"
+    };
+
+    const FR = {
+      "tab.title": "Chat latéral",
+      "guide.title": "Chat latéral",
+      "guide.description": "Ouvrir une conversation latérale isolée du fil principal",
+      "header.button": "Chat latéral",
+      "header.buttonTitle": "Ouvrir le chat latéral dans la barre latérale droite",
+      "shortcut.open": "Ouvrir le chat latéral",
+      "shortcut.noSession": "Aucune conversation principale disponible",
+      "status.creating": "Préparation du chat latéral…",
+      "status.error": "Impossible d’ouvrir le chat latéral",
+      "retry": "Réessayer",
+      "toolbar.label": "Barre du chat latéral",
+      "toolbar.refresh": "Actualiser l’instantané",
+      "toolbar.refreshTitle": "Reforker le dernier état de la conversation principale dans cet onglet",
+      "toolbar.refreshing": "Actualisation…",
+      "toolbar.new": "Nouveau chat latéral",
+      "toolbar.newTitle": "Ouvrir un autre chat latéral indépendant pour cette conversation",
+      "toolbar.return": "Ramener au fil principal",
+      "toolbar.returnTitle": "Insérer la dernière réponse du chat latéral en citation dans le compositeur principal",
+      "toolbar.waiting": "Attendez la fin de la réponse",
+      "toolbar.noConclusion": "Aucune réponse à ramener pour l’instant",
+      "toolbar.unavailable": "Cet hôte n’expose pas les données de réponse",
+      "toolbar.returned": "La dernière réponse a été citée dans le compositeur principal",
+      "toolbar.returnFailed": "Impossible d’insérer la dernière réponse dans le compositeur principal",
+      "toolbar.refreshFailed": "Impossible d’actualiser l’instantané ; ce chat latéral est conservé"
+    };
+
+    const DE = {
+      "tab.title": "Seitenchat",
+      "guide.title": "Seitenchat",
+      "guide.description": "Eine vom Haupt-Thread getrennte Seitenunterhaltung öffnen",
+      "header.button": "Seitenchat",
+      "header.buttonTitle": "Seitenchat in der rechten Seitenleiste öffnen",
+      "shortcut.open": "Seitenchat öffnen",
+      "shortcut.noSession": "Kein Hauptgespräch verfügbar",
+      "status.creating": "Seitenchat wird vorbereitet…",
+      "status.error": "Seitenchat konnte nicht geöffnet werden",
+      "retry": "Wiederholen",
+      "toolbar.label": "Seitenchat-Leiste",
+      "toolbar.refresh": "Schnappschuss aktualisieren",
+      "toolbar.refreshTitle": "Die neueste Hauptunterhaltung in diesem Tab neu verzweigen",
+      "toolbar.refreshing": "Wird aktualisiert…",
+      "toolbar.new": "Neuer Seitenchat",
+      "toolbar.newTitle": "Einen weiteren unabhängigen Seitenchat für diese Unterhaltung öffnen",
+      "toolbar.return": "Zurückholen",
+      "toolbar.returnTitle": "Die letzte Antwort des Seitenchats als Zitat in den Haupt-Editor einfügen",
+      "toolbar.waiting": "Warten, bis die Antwort abgeschlossen ist",
+      "toolbar.noConclusion": "Noch keine Antwort zum Zurückholen",
+      "toolbar.unavailable": "Dieser Host stellt keine Antwortdaten bereit",
+      "toolbar.returned": "Letzte Antwort als Zitat im Haupt-Editor eingefügt",
+      "toolbar.returnFailed": "Letzte Antwort konnte nicht in den Haupt-Editor eingefügt werden",
+      "toolbar.refreshFailed": "Schnappschuss konnte nicht aktualisiert werden; der Seitenchat bleibt bestehen"
+    };
+
+    const RU = {
+      "tab.title": "Боковой чат",
+      "guide.title": "Боковой чат",
+      "guide.description": "Открыть боковой разговор, изолированный от основной ветки",
+      "header.button": "Боковой чат",
+      "header.buttonTitle": "Открыть боковой чат в правой боковой панели",
+      "shortcut.open": "Открыть боковой чат",
+      "shortcut.noSession": "Нет доступного основного разговора",
+      "status.creating": "Подготовка бокового чата…",
+      "status.error": "Не удалось открыть боковой чат",
+      "retry": "Повторить",
+      "toolbar.label": "Панель бокового чата",
+      "toolbar.refresh": "Обновить снимок",
+      "toolbar.refreshTitle": "Заново ответвить последнее состояние основного разговора в этой вкладке",
+      "toolbar.refreshing": "Обновление…",
+      "toolbar.new": "Новый боковой чат",
+      "toolbar.newTitle": "Открыть ещё один независимый боковой чат для этого разговора",
+      "toolbar.return": "Вернуть в основное",
+      "toolbar.returnTitle": "Вставить последний ответ бокового чата как цитату в поле ввода основного чата",
+      "toolbar.waiting": "Дождитесь завершения ответа",
+      "toolbar.noConclusion": "Пока нет ответа для возврата",
+      "toolbar.unavailable": "Этот хост не предоставляет данные ответа",
+      "toolbar.returned": "Последний ответ вставлен цитатой в основной ввод",
+      "toolbar.returnFailed": "Не удалось вставить ответ в основной ввод",
+      "toolbar.refreshFailed": "Не удалось обновить снимок; этот боковой чат остаётся"
+    };
+
+    const PT = {
+      "tab.title": "Chat lateral",
+      "guide.title": "Chat lateral",
+      "guide.description": "Abrir uma conversa lateral isolada da linha principal",
+      "header.button": "Chat lateral",
+      "header.buttonTitle": "Abrir o chat lateral na barra lateral direita",
+      "shortcut.open": "Abrir chat lateral",
+      "shortcut.noSession": "Nenhuma conversa principal disponível",
+      "status.creating": "Preparando o chat lateral…",
+      "status.error": "Não foi possível abrir o chat lateral",
+      "retry": "Tentar novamente",
+      "toolbar.label": "Barra do chat lateral",
+      "toolbar.refresh": "Atualizar instantâneo",
+      "toolbar.refreshTitle": "Refazer o fork da conversa principal mais recente nesta aba",
+      "toolbar.refreshing": "Atualizando…",
+      "toolbar.new": "Novo chat lateral",
+      "toolbar.newTitle": "Abrir outro chat lateral independente para esta conversa",
+      "toolbar.return": "Trazer de volta",
+      "toolbar.returnTitle": "Inserir a última resposta do chat lateral como citação no campo principal",
+      "toolbar.waiting": "Aguarde a resposta terminar",
+      "toolbar.noConclusion": "Ainda não há resposta para trazer de volta",
+      "toolbar.unavailable": "Este host não expõe dados de resposta",
+      "toolbar.returned": "Última resposta citada no campo principal",
+      "toolbar.returnFailed": "Não foi possível inserir a última resposta no campo principal",
+      "toolbar.refreshFailed": "Não foi possível atualizar o instantâneo; este chat lateral continua aqui"
+    };
+
+    const LOCALE_TABLES = { zh: ZH, en: EN, ja: JA, es: ES, fr: FR, de: DE, ru: RU, pt: PT };
+    const LOCALE_IDS = ['zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'];
 
     let rootCtx = null;
     let localeSvc = null;
@@ -351,11 +515,32 @@ window.__ModuleLoader__.load({
      * @param vars - interpolation values for name placeholders.
      * @returns the localized string.
      */
+    /**
+     * The host system language, reduced to a locale id this plugin ships.
+     * navigator.languages is the OS/browser preference list; we skip unknown ids.
+     * @returns {string|null} a locale id from LOCALE_TABLES, or null.
+     */
+    function systemLocaleId() {
+      try {
+        const list = typeof navigator !== 'undefined' && navigator && Array.isArray(navigator.languages)
+          ? navigator.languages : [];
+        for (let i = 0; i < list.length; i += 1) {
+          const base = String(list[i] || '').toLowerCase().replace(/_/g, '-').split('-')[0];
+          if (LOCALE_TABLES[base]) return base;
+        }
+      } catch (e) {}
+      return null;
+    }
+
     function t(key, vars) {
       let value;
+      const system = systemLocaleId();
+      if (system && LOCALE_TABLES[system] && typeof LOCALE_TABLES[system][key] === 'string') {
+        value = LOCALE_TABLES[system][key];
+      }
       try {
         const service = localeService();
-        if (service) {
+        if (value === undefined && service) {
           if (localeBound === null && typeof service.bind === 'function') {
             const bound = service.bind(NS);
             if (typeof bound === 'function') localeBound = bound;
@@ -382,6 +567,10 @@ window.__ModuleLoader__.load({
      * @returns a translate function.
      */
     function translatorOf(props) {
+      // The product locale is a user preference; this plugin's small toolbar
+      // copy follows the OS language list instead (falling back to the
+      // product/i18n service only when the OS names no supported locale).
+      if (systemLocaleId() !== null) return t;
       const injected = props && props.t;
       return typeof injected === 'function' ? injected : t;
     }
@@ -1613,8 +1802,10 @@ window.__ModuleLoader__.load({
           const service = ctx.get('locale');
           if (service && typeof service.register === 'function') {
             localeSvc = service;
-            try { service.register(NS, 'zh', ZH); } catch (e) { warn('locale zh', e); }
-            try { service.register(NS, 'en', EN); } catch (e) { warn('locale en', e); }
+            for (let i = 0; i < LOCALE_IDS.length; i += 1) {
+              const id = LOCALE_IDS[i];
+              try { service.register(NS, id, LOCALE_TABLES[id]); } catch (e) { warn('locale ' + id, e); }
+            }
           }
         } catch (e) { warn('locale service', e); }
 

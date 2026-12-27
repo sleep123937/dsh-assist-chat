@@ -305,4 +305,38 @@ module.exports.run = async function run(ok) {
     !!findButton(barView.tree, '正在刷新…') && findButton(barView.tree, '正在刷新…').props.disabled === true
     && textOf(barView.tree).indexOf('刷新快照失败') >= 0);
 
+
+  /* ---------- 6: system-language localization ---------- */
+  const SYSTEM_CASES = [['zh-CN', 'zh'], ['en-US', 'en'], ['ja-JP', 'ja'], ['es-ES', 'es'], ['fr-FR', 'fr'], ['de-DE', 'de'], ['ru-RU', 'ru'], ['pt-BR', 'pt']];
+  let systemLocaleFailures = [];
+  for (const pair of SYSTEM_CASES) {
+    const langId = pair[1];
+    const localeFile = h.readLocaleFile(langId);
+    const locHost = richHost();
+    locHost.sandbox.navigator.languages = [pair[0]];
+    locHost.initialize();
+    const localizedTitle = locHost.tabType().title();
+    const localizedHeader = textOf(locHost.render(locHost.entry('conversation.session.header.actions').Component, {}).tree);
+    const locConv = locHost.mount(locHost.entry(h.CONV_SLOT).Component, convProps({ sessionId: 'nobody' }));
+    const locText = textOf(locConv.tree);
+    if (localizedTitle !== localeFile['tab.title'] || localizedHeader !== localeFile['header.button']
+      || locText.indexOf(localeFile['toolbar.refresh']) < 0 || locText.indexOf(localeFile['toolbar.return']) < 0) {
+      systemLocaleFailures.push(langId + ':' + JSON.stringify([localizedTitle, localizedHeader]));
+    }
+  }
+  ok('features: toolbar follows the eight system languages via navigator.languages', systemLocaleFailures.length === 0, JSON.stringify(systemLocaleFailures));
+
+  const dynamicLocale = richHost();
+  dynamicLocale.initialize();
+  const fallbackTitle = dynamicLocale.tabType().title();
+  dynamicLocale.sandbox.navigator.languages = ['ja-JP', 'en-US'];
+  ok('features: system language is read at call time and unknown host locale falls back to the dictionaries',
+    fallbackTitle === '辅助对话' && dynamicLocale.tabType().title() === 'サイドチャット');
+
+  const injectedHost = richHost();
+  injectedHost.sandbox.navigator.languages = ['de-DE'];
+  injectedHost.initialize();
+  const injectedHeader = textOf(injectedHost.render(injectedHost.entry('conversation.session.header.actions').Component,
+    { t: function () { return 'PRODUCT-LOCALE'; } }).tree);
+  ok('features: system language wins over the product locale translator', injectedHeader === 'Seitenchat', injectedHeader);
 };

@@ -44,7 +44,8 @@ The panel is not a reimplementation of chat: it mounts the product own Conversat
 - **Tab lifecycle is branch lifecycle** — one branch while the tab is open (survives tab switches and dock collapse), retired when you close the tab.
 - **No clutter** — the branch is hidden from the left session list while alive, and archived once you close it.
 - **Keyboard access** — `Ctrl+Shift+B` (`Cmd+Shift+B` on macOS) opens the side chat for the conversation on screen, or focuses it if it is already open. On Desktop it is a normal command you can rebind in the shortcut settings; on the Web build, where the host already owns that chord, the plugin claims it first.
-- **Bring the conclusion back** — one click quotes the side chat's last settled conclusion into the main composer. You review it and send it.
+- **Follows your system language** — the toolbar, guide card and labels support 中文, English, 日本語, Español, Français, Deutsch, Русский and Português, picked from `navigator.languages`.
+- **Bring the conclusion back** — one click quotes the side chat's last settled answer **verbatim** (no AI summary) into the main composer. You review it and send it.
 - **Several side chats per conversation** — **New side chat** opens another independent branch for the same conversation, each in its own tab with a numbered title.
 - **Refresh the snapshot** — **Refresh snapshot** re-forks the latest main conversation in the same tab, without closing it; the old branch is archived.
 
@@ -55,7 +56,7 @@ The side-chat toolbar is the row at the top of a side-chat tab, above the chat: 
 1. Open a conversation and click **Side chat** in its header (or press Ctrl+Shift+B).
 2. **New side chat** in the side-chat toolbar keeps more than one live branch for the same conversation. Titles are numbered.
 3. **Refresh snapshot** after the main conversation moves on: the same tab now holds a fresh fork of the current main thread.
-4. **Bring back** quotes the side chat's last settled answer into the main composer — edit it or send it as usual.
+4. **Bring back** quotes the side chat's last settled answer verbatim into the main composer — it is the original answer text, not an AI summary; edit it or send it as usual.
 
 > Selection-based questioning is built into DeepSeek Harness itself and is not part of this plugin.
 
@@ -122,7 +123,7 @@ Registered pieces:
 
 Branch lifecycle: resolve the conversation on screen (`uiWorkspace.mainReference.sessionId`) → `sessions.fork({ sessionId, increaseTitle: true })` → `sessions.retain(...)` → release and archive on unmount. The parent id rides the tab navigation params, so the dock keeps the branch bound to its own conversation.
 
-0.2.0 additions: the tab type sets `multiple: true` and each tab carries its own instance token; the side-chat toolbar offers **Refresh snapshot** (re-fork in place and archive the old branch), **New side chat**, and **Bring back**. The conclusion is read from durable `assistant/message` events after the fork's inherited `session/end-seed` boundary, so main-thread history is never mistaken for an answer.
+0.2.0 additions: the tab type sets `multiple: true` and each tab carries its own instance token; the side-chat toolbar offers **Refresh snapshot** (re-fork in place and archive the old branch), **New side chat**, and **Bring back**. The quoted text is copied verbatim from the last settled durable `assistant/message` event after the fork's inherited `session/end-seed` boundary (no summarization), so main-thread history is never mistaken for an answer.
 
 ### Two things that will bite you
 
