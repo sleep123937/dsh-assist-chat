@@ -2,151 +2,166 @@
 
 [English](README.md) | 中文
 
-DeepSeek Harness 的**右侧栏辅助对话**。
-
-在右侧栏开一条**当前对话的分支**：它带着主对话到这一刻为止的完整历史（所以「上面那个报错」「刚才改的文件」它都懂），然后在自己的分支里继续跑，不改写、不打断主线。
-
-面板不自己画聊天框——它挂载产品自带的 Conversation 界面，所以流式输出、markdown、工具卡片、审批、Stop、composer 全部与主对话一致。
-
-对标 ZCode（`zai-org/ZCode`）的「辅助对话」：同样是右侧面板里的一个标签页，背后是与主任务并行的真实子会话。不是弹窗，也不占用主区域。
+DeepSeek Harness 的右侧栏辅助对话。它在右侧栏打开第二个对话，并带上当前对话的上下文：正在做的事、刚遇到的报错、刚改过的文件。你可以在这里追问，不影响主线程。
 
 ## 为什么需要它
 
-干到一半想问点偏的：一个设计问题、一次 sanity check、一句「这报错到底什么意思」。单开一个窗口就丢了上下文；在主对话里问又会污染你正准备交付的 transcript。
+正在做一件事的时候，常会冒出一个不属于这件事的问题：
 
-辅助对话是第三种选择：fork 当前对话，它知道主对话知道的一切，并且和它并排跑。
+- 「这个报错到底是什么意思？」
+- 「这种做法行得通吗？」
+- 「这个函数是做什么的？」
+
+有三种问法：
+
+| 方式 | 知道上下文 | 主线程保持干净 |
+| --- | --- | --- |
+| 新开一个对话 | ❌ 要从头解释一遍 | ✅ |
+| 直接在主对话里问 | ✅ | ❌ 问答会写进 transcript，agent 也会被带偏 |
+| 辅助对话 | ✅ 它 fork 当前对话 | ✅ 你说的话不会进主线程 |
+
+辅助对话是第三种做法：右侧栏里的一个标签页，背后是一条与主任务并行的真实对话。它不是弹窗，也不会占用主区域。ZCode 也有同样的设计：[ZCode](https://github.com/zai-org/ZCode)。
+
+## 用起来是什么样
+
+1. 打开一个已有内容的对话，会话标题栏里有一个辅助对话按钮。
+2. 点它。右侧栏会打开一个辅助对话标签页，里面已经带着这份对话此前的全部内容。
+3. 直接问。它会用你已有的上下文来回答。
+4. 关掉标签页。主对话没有变化。
+
+键盘上按 `Ctrl+Shift+B`（macOS 为 `Cmd+Shift+B`）也可以，焦点在哪都生效；标签页已经打开时会聚焦它。
+
+面板没有另写一套聊天界面，它挂载产品自带的 Conversation 界面，所以流式输出、Markdown、工具卡片、审批、Stop 和输入框都和主对话一样工作。
 
 ## 特性
 
-- **是分支，不是空白会话**——每次打开都 fork 主对话**此刻**的状态。
-- **天然隔离**——独立 Session、独立 Agent、独立 transcript，这里说的一切都不会落进主线。
-- **原生聊天界面**——消息、流式、工具调用、代码块、Stop、composer 全部继承，不重画。
-- **按对话隔离**——A 的分支不会在你看 B 的时候冒出来。
-- **标签生命周期 = 分支生命周期**——标签开着就是同一条分支（切标签、收起面板都不重建），关掉即结束。
-- **不污染目录**——分支存活期间在左侧列表里被隐藏，关闭时归档。
-- **一个快捷键**——`Ctrl+Shift+B`（macOS 为 `Cmd+Shift+B`）打开当前对话的辅助对话，已经打开时直接聚焦；Desktop 上是可改键的正常命令，Web 宿主已占用该组合键时由插件抢先消费。
-- **跟随系统语言**——工具栏、引导卡片和标签支持中文、English、日本語、Español、Français、Deutsch、Русский、Português，按 `navigator.languages` 的先后顺序选择。
-- **结论回流**——在辅助对话工具栏点**带回主线**，把最后一条已定稿回答的**原文**作为引用插入主对话输入框（不做 AI 总结），由你确认后发送。
-- **同会话多开**——**新开侧聊**在同一主对话下再开一个独立分支，每个标签各自编号、各自独立。
-- **快照刷新**——**刷新快照**在当前标签里重新 fork 主对话的最新状态，不关闭标签；旧分支会被归档。
+- 每次打开辅助对话，都会 fork 当前时刻的主对话，不用重新交代上下文。
+- 独立的 Session、agent 和 transcript。在这里说的话不会出现在主线程。
+- 用的是产品自带的 Conversation 界面：消息、流式输出、工具调用、代码块、Stop 和输入框，都与主对话一致。
+- 辅助对话属于所在的对话：A 对话的辅助对话不会出现在 B 对话里。
+- 标签和分支共用一套生命周期。标签开着，就是同一条分支（切换标签、收起面板都不会重建）；关掉标签，分支归档。存活期间它不会出现在左侧会话列表里。
+- `Ctrl+Shift+B`（macOS 为 `Cmd+Shift+B`）打开当前对话的辅助对话，已经打开时直接聚焦。Desktop 上是可以在快捷键设置里改键的普通命令；Web 上宿主已经占用了这个组合键，由插件先接。
+- 界面跟随系统语言：中文、English、日本語、Español、Français、Deutsch、Русский 和 Português，按 `navigator.languages` 里第一个支持的语言选择。
+- 带回主线把辅助对话最后一条已定稿的回答按原文引用到主对话输入框，发送前可以改。引用的是回答原文，不是 AI 总结。
+- 新开侧聊为同一个对话再开一条独立分支，放在自己的编号标签里。
+- 刷新快照在不关闭标签的情况下重新 fork 最新的主对话，旧分支会被归档。
 
-### 0.2.0 怎么用
+### 辅助对话工具栏
 
-侧聊工具栏固定在侧聊标签顶部、聊天内容上方，一行三个按钮：**刷新快照 · 新开侧聊 · 带回主线**。
+辅助对话标签顶部有一行三个按钮：刷新快照、新开侧聊、带回主线。
 
-1. 打开一个已有内容的对话，点 header 的**辅助对话**（或按 Ctrl+Shift+B）。
-2. 侧聊工具栏的**新开侧聊**可给同一对话保留多个独立分支，标签标题带序号。
-3. 主对话继续推进后点**刷新快照**：同一个标签换成主对话最新的 fork。
-4. 点**带回主线**：侧聊最后一条已完成的回答原文会作为引用进入主对话输入框（逐字引用，不做 AI 总结），可改可发。
-
-> 划词提问是 DeepSeek Harness 自带的能力，不属于本插件。
+1. 打开一个对话，点标题栏的辅助对话（或按 `Ctrl+Shift+B`）。
+2. 新开侧聊让同一个对话可以同时保留多条分支，标签标题带编号。
+3. 刷新快照把当前标签的分支换成当前主线程最新状态的 fork。
+4. 带回主线把辅助对话最后一条已定稿的回答原文引到主对话输入框（逐字引用，不是 AI 总结），再改再发。
 
 ## 路线图
 
-只是方向，不承诺日期。
+以下是方向，不是承诺：
 
-**0.2.0 — 已交付**
+- 嵌套侧聊：在辅助对话里再开一条分支追问。
+- 保存为正式会话：把分支移到正常的会话列表里。
+- 选择模型和权限：fork 时选择分支继承的模型和权限模式，而不是始终沿用主线的设置。
 
-- **结论回流主线**——把辅助对话得出的结论作为一条引用消息插回主线，而不是把整段侧聊搬过去。
-- **多开**——同一条对话可以同时保留多个分支，各自在自己的标签页里。
-- **快照刷新**——不关闭标签也能重新 fork 主对话的最新状态。
+## 维护与开源承诺
 
-**0.3.0 及以后**
+作者会尽可能在每个自然月发布至少一次更新，内容包括缺陷修复、兼容性维护、文档更新和功能迭代。每次更新同时记入 [CHANGELOG.md](CHANGELOG.md) 和 [CHANGELOG.zh.md](CHANGELOG.zh.md)。
 
-- **嵌套侧聊**——在辅助对话里再开一条分支追问。
-- **保存为正式会话**——想把分支留下时，把它提升为会话列表里的正式会话。
-- **模型/权限继承选择**——fork 时可以选择分支继承哪个模型、哪种权限模式，而不是始终照搬主线。
+项目永久开源：源代码和发布版本始终公开，并沿用当前许可证。
 
 ## 安装
 
-### 从插件市场
+在插件 → 发现里搜 `dsh-assist-chat`，或添加索引源后安装。
 
-在**插件 → 发现**里搜 `dsh-assist-chat`，或添加索引源后安装。
-
-### 从 npm
+从 npm 安装：
 
 ```sh
 dsh plugin --profile desktop add dsh-assist-chat
 ```
 
-### 从本地目录
+从仓库安装：
+
+```sh
+dsh plugin --profile desktop add github:sleep123937/dsh-assist-chat
+```
+
+从本地目录安装：
 
 ```sh
 dsh plugin --profile desktop add link:/本地绝对路径/dsh-assist-chat
 ```
 
-包自带 `cordis.patch.yml`，loader 条目由包自己 insert，不用改 profile 的 patch 层。**装完重启 DeepSeek Harness。**
+浏览器版把 `--profile desktop` 换成 `--profile web`。装完重启 DeepSeek Harness，标题栏里就会出现辅助对话按钮。
 
-## 用法
+## 常见问题
 
-1. 打开一个已有内容的会话；
-2. 点会话 header 里的**辅助对话**（右侧栏引导页里也有同一个入口）；
-3. 右栏出现该对话的分支，直接提问；
-4. 用完关掉标签；下次再打开会重新 fork 当时最新的主对话。
+### 为什么左侧会话列表里找不到辅助对话？
 
-不想点按钮也行：`Ctrl+Shift+B`（macOS 为 `Cmd+Shift+B`）随时打开/聚焦辅助对话，焦点在哪都生效。按主会话找已有侧聊——不同主会话各有一套自己的右栏分支；同一主会话里再按只会聚焦最近使用的那个标签，不会重复开。要多开就用侧聊工具栏的**新开侧聊**，每个标签各自编号。
+标签开着时它被隐藏了。分支是一个真实的 Session（得有自己的 agent），但它在目录里的那一行不会显示。关掉标签就会归档。
+
+### 打开之后我在主对话里说的话，它能看到吗？
+
+不能。fork 是打开那一刻的快照。想要新内容，用辅助对话工具栏的刷新快照，或者关掉标签再开一个。
+
+### 在辅助对话里问的东西会弄脏主对话吗？
+
+不会。Session 和 transcript 都是独立的，主线程没有变化。
+
+### 可以同时开多个吗？
+
+可以。用辅助对话工具栏的新开侧聊给同一个对话保留多条分支，每条在自己的编号标签里。`Ctrl+Shift+B` 和标题栏按钮会打开这个对话的辅助对话，或聚焦最近使用的那个；再按不会多开标签。对话 A 和对话 B 各有一组自己的侧聊标签。
 
 ## 实现要点
+
+这一节写给读源码的人，使用插件不需要。
 
 | 部件 | 注册方式 |
 | --- | --- |
 | 标签类型 | `ctx.sidebarRightTabs.register({ id, kind: "assistchat", multiple: true, keepMounted: true, guide })` |
 | 标签正文 | `ctx.slots.register({ name: "sidebar.right.pane.tab", key: <id>, children })` |
 | 聊天界面 | `renderFactorySlot("conversation.content", { variant: "embedded", phase, hero }, { slots: { views: FixedChatView } })` |
-| 入口 | `conversation.session.header.actions` —— 是 list 槽；`.corner` 是 single 且已被占用 |
+| 入口 | `conversation.session.header.actions` 是 list 槽；`.corner` 是 single 且已被占用 |
 
-### 会话生命周期
+分支的生命周期：取屏幕上当前会话（`uiWorkspace.mainReference.sessionId`），调用 `sessions.fork({ sessionId, increaseTitle: true })`，再 `sessions.retain(...)`。标签卸载时 release 并归档。父会话 id 放在标签导航参数里，dock 因此把分支绑在它自己的对话上。
 
-1. 取屏幕上的会话：`ctx.get("uiWorkspace").mainReference.sessionId`；
-2. `ctx.get("sessions").fork({ sessionId, increaseTitle: true })` —— 子会话继承完整历史；父会话为空时回退 `create({ workspaceId })`；
-3. `ctx.get("sessions").retain(id, { source, signal })` 拿 SessionReference；
-4. 组件卸载（标签关闭）时先 release，再归档。
+0.2.0 起，标签类型设为 `multiple: true`，每个标签有实例 token。辅助对话工具栏提供刷新快照（原地重新 fork 并归档旧分支）、新开侧聊和带回主线。带回主线取 fork 的继承边界（`session/end-seed`）之后最后一条已定稿的 durable `assistant/message` 的原文，不做摘要；主对话历史不会被当成回答。
 
-0.2.0 起：标签类型设 `multiple: true`，每个标签带实例 token；侧聊工具栏提供**刷新快照**（原地重新 fork 后归档旧分支）、**新开侧聊**与**带回主线**。引用文字逐字取自 fork 的继承边界（`session/end-seed`）之后最后一条已定稿的 durable `assistant/message`（不做总结），不会把主对话历史当结论。
+### 两个实现上的约束
 
-父会话 id 通过标签的导航参数传进去（`openTab(kind, { params: { parent } })`）。dock 布局本来就按 Session 存，分支身份也按同样的键存。
+DSH 的 `archived-session-gate` 会拒绝已归档 Session 的每一个 `agent/pre-step`：消息进了队列，然后没有任何报错地消失。所以只能在标签关闭之后归档。
 
-### 两个会咬人的地方
-
-**别归档还在用的分支。** DSH 的 `archived-session-gate` 会 reject 归档会话的每一个 `agent/pre-step`：消息进了队列然后静默消失，一点报错都没有。只能在标签关闭**之后**归档。
-
-**所以隐藏只能是显示层的。** 左侧目录每行都有稳定的 `data-row-key="session:<id>"`，插件可以给自己造的行走 `display: none`，会话本身完全可写；「展开其余 N 个会话」计数也会修正——被挤进折叠尾部、没有渲染出来的隐藏分支不再计入，剩余全是隐藏分支时计数按钮直接不显示，而不是给一个永远兑现不了的数字。代价：这套修正依赖目录的 `data-row-key` 约定（行 `session:<id>`、计数按钮 `overflow:<groupKey>`），并且是通过改本地化计数文案里的数字实现的。
+这决定了隐藏只能是显示层的。目录每行都有 `data-row-key="session:<id>"`，插件给自己造的行设 `display: none`，Session 本身仍然可写。插件也会把掉进折叠尾部的隐藏行从「展开其余 N 个会话」的计数里移掉，没有剩余可展开时直接隐藏该计数。这依赖目录的 `session:<id>` 和 `overflow:<groupKey>` 约定，并且要改动本地化计数文案里的数字。
 
 ## 兼容性
 
 - DeepSeek Harness `>= 0.2.0`（`engines.dsh`）。
-- 纯 Client 插件 API——没有 host 侧代码，也不修改 DSH 文件。
-- 分支在标签打开期间会出现在会话目录里，关闭后归档。
-- 0.2.0 的新增交互基于 0.3.0-rc.2 的主机界面；原有辅助对话仍只依赖 >=0.2.0 的 API。
+- 纯 Client 插件：没有 host 侧代码，也不修改 DSH 的文件。
+- 在 0.3.0-rc.2 的 desktop 配置上测试过。0.2.0 的新交互用了 0.3.0-rc.2 的宿主界面；原来的辅助对话仍只依赖 >=0.2.0 的 API。
 
 ## 开发
 
+测试会在 mock 宿主里加载 client.js。
+
 ```sh
-npm test        # 在 mock 宿主里加载 client.js，断言每个 seat 与渲染
-npm run check   # 只查语法
+npm test        # 跑测试套件
+npm run check   # 只检查语法
 ```
 
-`test/smoke.cjs` 用 `vm` + mock React + mock Cordis context 跑真实的 Client 模块，不需要开 GUI。
+`test/smoke.cjs` 用 vm 沙盒、mock React 和 mock Cordis context 跑真实的 Client 模块。`test/features.cjs` 覆盖 0.2.0 的新增功能。不需要图形界面。
 
 ## 反馈
 
-遇到问题、有想法、或者「在我机器上跑不起来」，都欢迎：
+遇到 bug、有想法，或者遇到「在我机器上跑不起来」的问题，都欢迎：
 
 - [报告问题](https://github.com/sleep123937/dsh-assist-chat/issues/new?template=bug_report.yml)
 - [提个建议](https://github.com/sleep123937/dsh-assist-chat/issues/new?template=feature_request.yml)
 - [看看别人提了什么](https://github.com/sleep123937/dsh-assist-chat/issues)
 
-不想用 GitHub 也行，直接发邮件到 **zousleep@163.com**。
+邮件联系：zousleep@163.com。
 
 ## 参与共建
 
-欢迎大家一起来共同维护，欢迎提交 PR！
-
-- 发现 bug 或有想法：欢迎提 issue。
-- Fork 本仓库并新建分支，完成修改后确认 `npm test` 全部通过。
-- 提交 PR，并说明你改了什么、怎么测试的。
-
-详见 [CONTRIBUTING.zh.md](CONTRIBUTING.zh.md)。
+欢迎提交 PR，具体流程见 [CONTRIBUTING.zh.md](CONTRIBUTING.zh.md)。
 
 ## 许可
 
