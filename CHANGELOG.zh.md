@@ -4,7 +4,7 @@
 
 本项目的重要变更都记录在这里。格式遵循 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，并遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 
-## [未发布]
+## [0.2.3] - 2026-12-28
 
 ### 变更
 
