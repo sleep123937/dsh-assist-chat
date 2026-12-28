@@ -168,9 +168,60 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** Per-session reduction of the event window, consumed by latestSideConclusion. */
+    const conclusionCache = new Map();
+
+    /** A blank accumulator for one pass over conclusion-relevant events. */
+    function newConclusionState() {
+      return { boundary: -1, boundaryFound: false, bestSeq: -1, bestText: '' };
+    }
+
+    function cloneConclusionState(state) {
+      return { boundary: state.boundary, boundaryFound: state.boundaryFound, bestSeq: state.bestSeq, bestText: state.bestText };
+    }
+
+    /**
+     * Fold conclusion-relevant events into state. The boundary pass runs first
+     * so an earlier message can never be accepted before a later boundary.
+     */
+    function scanConclusionEntries(state, entries, start) {
+      for (let i = start || 0; i < entries.length; i += 1) {
+        const entry = entries[i];
+        const event = entry && entry.type === 'event' ? entry.event : null;
+        if (event && event.type === 'session/end-seed' && event.data && event.data.inherited === true && typeof event.seq === 'number') {
+          state.boundaryFound = true;
+          if (event.seq > state.boundary) state.boundary = event.seq;
+        }
+      }
+      for (let i = start || 0; i < entries.length; i += 1) {
+        const entry = entries[i];
+        const event = entry && entry.type === 'event' ? entry.event : null;
+        if (!event || event.type !== 'assistant/message' || typeof event.seq !== 'number' || event.seq <= state.boundary) continue;
+        if (event.surfaceOp !== undefined && event.surfaceOp !== 'append') continue;
+        const message = event.data && event.data.message;
+        const content = message && Array.isArray(message.content) ? message.content : [];
+        const pieces = [];
+        for (let j = 0; j < content.length; j += 1) {
+          const block = content[j];
+          if (block && block.type === 'text' && typeof block.text === 'string' && block.text.trim() !== '') pieces.push(block.text);
+        }
+        const text = pieces.join('\n\n').trim();
+        if (text !== '' && event.seq > state.bestSeq) { state.bestSeq = event.seq; state.bestText = text; }
+      }
+      return state;
+    }
+
+    function conclusionResult(state, running) {
+      if (!state.boundaryFound) return { state: 'empty', text: '' };
+      if (running) return { state: 'running', text: state.bestText };
+      if (state.bestText === '') return { state: 'empty', text: '' };
+      return { state: 'ready', text: state.bestText };
+    }
+
     /**
      * Read the side chat's own last conclusion from its durable events, ignoring the
      * inherited main-conversation history. Empty until the side chat has answered.
+     * The event window is folded incrementally and cached per Session.
      * @returns { state: 'ready' | 'running' | 'empty' | 'unavailable', text }
      */
     function latestSideConclusion(sessionId) {
@@ -184,40 +235,37 @@ window.__ModuleLoader__.load({
           running = !!(snap && snap.running);
         } catch (e) {}
         const windowSnapshot = typeof binding.eventSource.getSnapshot === 'function' ? binding.eventSource.getSnapshot() : binding.eventSource;
-        const entries = (windowSnapshot && windowSnapshot.entries) || [];
-        let boundary = -1;
-        let boundaryFound = false;
-        for (let i = 0; i < entries.length; i += 1) {
-          const entry = entries[i];
-          const event = entry && entry.type === 'event' ? entry.event : null;
-          if (event && event.type === 'session/end-seed' && event.data && event.data.inherited === true && typeof event.seq === 'number') {
-            boundaryFound = true;
-            if (event.seq > boundary) boundary = event.seq;
+        const revision = windowSnapshot && typeof windowSnapshot.revision === 'number' ? windowSnapshot.revision : null;
+        let cached = conclusionCache.get(sessionId);
+        let state;
+
+        if (cached && revision !== null && cached.revision === revision && cached.state) {
+          // Same immutable event-window snapshot: avoid re-reading (and, on the
+          // real event source, re-materialising) the whole entry list.
+          state = cached.state;
+        } else if (cached && revision !== null && cached.revision === revision - 1 && windowSnapshot.change
+          && windowSnapshot.change.kind === 'append' && Array.isArray(windowSnapshot.change.entries) && cached.state) {
+          // Append-only change: fold only the new delta instead of rescanning
+          // every earlier entry for every streamed event.
+          state = cloneConclusionState(cached.state);
+          scanConclusionEntries(state, windowSnapshot.change.entries, 0);
+          conclusionCache.set(sessionId, { revision: revision, state: state });
+        } else {
+          const entries = (windowSnapshot && windowSnapshot.entries) || [];
+          if (cached && revision === null && cached.entriesRef === entries && cached.state
+            && entries.length >= cached.count && cached.lastEntry === entries[cached.count - 1]) {
+            state = cloneConclusionState(cached.state);
+            scanConclusionEntries(state, entries, cached.count);
+          } else {
+            state = newConclusionState();
+            scanConclusionEntries(state, entries, 0);
           }
+          conclusionCache.set(sessionId, {
+            revision: revision, state: state, entriesRef: entries,
+            count: entries.length, lastEntry: entries[entries.length - 1]
+          });
         }
-        // Without the inherited-history boundary we cannot tell the main
-        // conversation's messages from the side chat's own answer. Never guess.
-        if (!boundaryFound) return { state: 'empty', text: '' };
-        let best = '';
-        let bestSeq = -1;
-        for (let i = 0; i < entries.length; i += 1) {
-          const entry = entries[i];
-          const event = entry && entry.type === 'event' ? entry.event : null;
-          if (!event || event.type !== 'assistant/message' || typeof event.seq !== 'number' || event.seq <= boundary) continue;
-          if (event.surfaceOp !== undefined && event.surfaceOp !== 'append') continue;
-          const message = event.data && event.data.message;
-          const content = message && Array.isArray(message.content) ? message.content : [];
-          const pieces = [];
-          for (let j = 0; j < content.length; j += 1) {
-            const block = content[j];
-            if (block && block.type === 'text' && typeof block.text === 'string' && block.text.trim() !== '') pieces.push(block.text);
-          }
-          const text = pieces.join('\n\n').trim();
-          if (text !== '' && event.seq > bestSeq) { bestSeq = event.seq; best = text; }
-        }
-        if (running) return { state: 'running', text: best };
-        if (best === '') return { state: 'empty', text: '' };
-        return { state: 'ready', text: best };
+        return conclusionResult(state, running);
       } catch (error) {
         warn('read conclusion failed', error);
         return { state: 'unavailable', text: '' };
@@ -520,14 +568,23 @@ window.__ModuleLoader__.load({
      * navigator.languages is the OS/browser preference list; we skip unknown ids.
      * @returns {string|null} a locale id from LOCALE_TABLES, or null.
      */
+    let systemLocaleCacheKey = null;
+    let systemLocaleCacheValue = null;
+
     function systemLocaleId() {
       try {
         const list = typeof navigator !== 'undefined' && navigator && Array.isArray(navigator.languages)
           ? navigator.languages : [];
+        const key = list.join('\u0000');
+        if (key === systemLocaleCacheKey) return systemLocaleCacheValue;
+        let found = null;
         for (let i = 0; i < list.length; i += 1) {
           const base = String(list[i] || '').toLowerCase().replace(/_/g, '-').split('-')[0];
-          if (LOCALE_TABLES[base]) return base;
+          if (LOCALE_TABLES[base]) { found = base; break; }
         }
+        systemLocaleCacheKey = key;
+        systemLocaleCacheValue = found;
+        return found;
       } catch (e) {}
       return null;
     }
@@ -768,7 +825,13 @@ window.__ModuleLoader__.load({
         const state = workspaceList.getSnapshot();
         if (!state || !Array.isArray(state.items)) return undefined;
         const archivedSessionIds = Array.isArray(state.archivedSessionIds) ? state.archivedSessionIds : [];
-        return { list: list, items: state.items, archived: archivedSessionIds };
+        const groupBySession = new Map();
+        for (let i = 0; i < state.items.length; i += 1) {
+          const item = state.items[i];
+          if (!item || !item.sessionIds) continue;
+          for (let j = 0; j < item.sessionIds.length; j += 1) groupBySession.set(item.sessionIds[j], item.workspaceId);
+        }
+        return { list: list, items: state.items, archived: archivedSessionIds, archivedSet: new Set(archivedSessionIds), groupBySession: groupBySession };
       } catch (e) {
         return undefined;
       }
@@ -805,8 +868,8 @@ window.__ModuleLoader__.load({
       hiddenBranchIds.forEach(function (sessionId) {
         const row = snapshot.list.byId && snapshot.list.byId[sessionId];
         if (!row || row.blank === true) return;
-        if (snapshot.archived.indexOf(sessionId) >= 0) return;
-        const key = owningGroupKey(snapshot.items, sessionId);
+        if (snapshot.archivedSet ? snapshot.archivedSet.has(sessionId) : snapshot.archived.indexOf(sessionId) >= 0) return;
+        const key = snapshot.groupBySession ? (snapshot.groupBySession.get(sessionId) || '') : owningGroupKey(snapshot.items, sessionId);
         totals.set(key, (totals.get(key) || 0) + 1);
       });
       return totals;
@@ -823,7 +886,7 @@ window.__ModuleLoader__.load({
       for (let i = 0; i < hiddenRows.length; i += 1) {
         const sessionId = rowSessionId(hiddenRows[i]);
         if (!sessionId) continue;
-        const key = owningGroupKey(snapshot.items, sessionId);
+        const key = snapshot.groupBySession ? (snapshot.groupBySession.get(sessionId) || '') : owningGroupKey(snapshot.items, sessionId);
         totals.set(key, (totals.get(key) || 0) + 1);
       }
       return totals;
@@ -909,20 +972,22 @@ window.__ModuleLoader__.load({
       markOverflowEmpty(button, next === 0 && total > 0);
     }
 
-    /** Collect every catalog row and overflow button without throwing. */
+    const CATALOG_SELECTOR = ROW_SELECTOR + ',' + OVERFLOW_SELECTOR;
+
+    /** Collect every catalog row and overflow button in one document pass. */
     function catalogNodes() {
       let rows = [];
       let buttons = [];
       try {
-        rows = document.querySelectorAll(ROW_SELECTOR) || [];
+        const nodes = document.querySelectorAll(CATALOG_SELECTOR) || [];
+        for (let i = 0; i < nodes.length; i += 1) {
+          const key = (nodes[i] && typeof nodes[i].getAttribute === 'function' && nodes[i].getAttribute('data-row-key')) || '';
+          if (key.indexOf(ROW_KEY_PREFIX) === 0) rows.push(nodes[i]);
+          else if (key.indexOf(OVERFLOW_KEY_PREFIX) === 0) buttons.push(nodes[i]);
+        }
       } catch (error) {
-        warn('catalog row query failed', errorMessage(error));
+        warn('catalog node query failed', errorMessage(error));
         rows = [];
-      }
-      try {
-        buttons = document.querySelectorAll(OVERFLOW_SELECTOR) || [];
-      } catch (error) {
-        warn('catalog counter query failed', errorMessage(error));
         buttons = [];
       }
       return { rows: rows, buttons: buttons };
@@ -977,6 +1042,31 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** Whether a node is a catalog row/button or sits inside one. */
+    function catalogNodeOrDescendant(node) {
+      let current = node;
+      for (let depth = 0; current && depth < 200; depth += 1) {
+        try {
+          if (current.nodeType === 1 && typeof current.getAttribute === 'function') {
+            const key = current.getAttribute('data-row-key') || '';
+            if (key.indexOf(ROW_KEY_PREFIX) === 0 || key.indexOf(OVERFLOW_KEY_PREFIX) === 0) return true;
+          }
+          current = current.parentElement || current.parentNode || null;
+        } catch (e) { return false; }
+      }
+      return false;
+    }
+
+    /** A subtree the catalog just inserted may contain a row without being one. */
+    function subtreeHasCatalogNode(node) {
+      try {
+        if (!node) return false;
+        if (catalogNodeOrDescendant(node)) return true;
+        if (node.nodeType !== 3 && typeof node.querySelector === 'function' && node.querySelector(ROW_SELECTOR)) return true;
+      } catch (e) { return true; }
+      return false;
+    }
+
     /** True when a mutation batch can affect rows or counters. */
     function relevantCatalogMutation(records) {
       // A bare notification (some hosts and test doubles report "something
@@ -985,11 +1075,22 @@ window.__ModuleLoader__.load({
       for (let i = 0; i < records.length; i += 1) {
         const record = records[i];
         if (!record) continue;
-        if (record.type === 'childList') return true;
+        if (record.type === 'childList') {
+          const added = record.addedNodes || [];
+          const removed = record.removedNodes || [];
+          // A record with no node list is a host/test-double "something changed" ping.
+          if (added.length === 0 && removed.length === 0) return true;
+          if (catalogNodeOrDescendant(record.target)) return true;
+          for (let j = 0; j < added.length; j += 1) if (subtreeHasCatalogNode(added[j])) return true;
+          for (let j = 0; j < removed.length; j += 1) if (subtreeHasCatalogNode(removed[j])) return true;
+          continue;
+        }
         if (record.type === 'characterData') {
           let parent = null;
           try { parent = record.target && record.target.parentElement ? record.target.parentElement : null; } catch (e) { parent = null; }
-          if (!parent || typeof parent.closest !== 'function') return true;
+          if (!parent) return true;
+          if (catalogNodeOrDescendant(parent)) return true;
+          if (typeof parent.closest !== 'function') return true;
           try {
             if (parent.closest(OVERFLOW_SELECTOR) || parent.closest(ROW_SELECTOR)) return true;
           } catch (e) {
@@ -1263,7 +1364,11 @@ window.__ModuleLoader__.load({
           const sessions = sessionsService();
           const binding = sessions && typeof sessions.binding === 'function' ? sessions.binding(parts.sessionId) : undefined;
           if (!binding || !binding.eventSource || typeof binding.eventSource.subscribe !== 'function') return undefined;
-          return binding.eventSource.subscribe(function () { setView(function (n) { return n + 1; }); });
+          let lastState = latestSideConclusion(parts.sessionId).state;
+          return binding.eventSource.subscribe(function () {
+            const nextState = latestSideConclusion(parts.sessionId).state;
+            if (nextState !== lastState) { lastState = nextState; setView(function (n) { return n + 1; }); }
+          });
         } catch (e) {
           return undefined;
         }

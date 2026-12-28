@@ -4,6 +4,13 @@ English | [中文](CHANGELOG.zh.md)
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Performance: the side-chat answer lookup now folds appended event-window entries and caches the result per Session. The left-catalog observer ignores unrelated DOM mutations, and workspace lookup uses a session-to-workspace index.
+- Added `test/performance.cjs` to the npm test suite.
+
 ## [0.2.2] - 2026-12-27
 
 ### Changed

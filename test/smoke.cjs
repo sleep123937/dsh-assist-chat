@@ -187,7 +187,7 @@ ok('disposal is clean', !disposeError, disposeError);
 /* ---------- extracted suites ---------- */
 // Keep npm test a single entry point: the extra suites are plain CJS modules
 // required from here (no test runner, no real DSH).
-const suites = ['registration.cjs', 'locale.cjs', 'lifecycle.cjs', 'errors.cjs', 'shortcut.cjs', 'catalog.cjs', 'features.cjs'];
+const suites = ['registration.cjs', 'locale.cjs', 'lifecycle.cjs', 'errors.cjs', 'shortcut.cjs', 'catalog.cjs', 'features.cjs', 'performance.cjs'];
 
 (async function runSuites() {
   for (const file of suites) {

@@ -4,6 +4,13 @@
 
 本项目的重要变更都记录在这里。格式遵循 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，并遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 
+## [未发布]
+
+### 变更
+
+- 性能：辅助对话的结论读取改为增量合并事件窗口的追加条目，并按 Session 缓存结果。左侧目录观察器忽略无关 DOM 变更，工作区归属改用 session 到 workspace 的索引。
+- `npm test` 套件新增 `test/performance.cjs`。
+
 ## [0.2.2] - 2026-12-27
 
 ### 变更
