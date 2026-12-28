@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- Performance: the side-chat answer lookup now folds appended event-window entries and caches the result per Session. The left-catalog observer ignores unrelated DOM mutations, and workspace lookup uses a session-to-workspace index.
+- Performance: the answer lookup reads only new event-window entries after its first pass and reuses the cached result while the snapshot revision is unchanged. The left catalog observer now ignores unrelated DOM changes, and workspace lookup uses a prebuilt index. A 4,000-event benchmark fell from 17,230 ms to 7.4 ms (Node 24.14.0 mock host, same input before and after).
 - Added `test/performance.cjs` to the npm test suite.
 
 ## [0.2.2] - 2026-12-27
